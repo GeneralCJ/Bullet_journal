@@ -1,14 +1,14 @@
-interface TooltipPayloadItem {
-  name?: string;
-  value?: number | string | null;
+export interface TooltipPayloadItem {
+  name?: string | number;
+  value?: number | string | readonly (number | string)[] | null;
   color?: string;
   payload?: Record<string, unknown>;
 }
 
 interface PaperTooltipProps {
   active?: boolean;
-  label?: string;
-  payload?: TooltipPayloadItem[];
+  label?: string | number;
+  payload?: readonly TooltipPayloadItem[];
   formatValue?: (val: number, name?: string) => string;
 }
 
@@ -37,23 +37,40 @@ export function PaperTooltip({
         className="mb-1 border-b pb-1 font-serif text-xs font-semibold"
         style={{ borderColor: "var(--paper-rule)" }}
       >
-        {label}
+        {String(label ?? "")}
       </p>
 
       <div className="space-y-0.5 font-mono text-[11px]">
         {payload.map((entry, idx) => {
           if (entry.value === null || entry.value === undefined) return null;
-          const numericVal = Number(entry.value);
-          const display =
-            !Number.isNaN(numericVal) && formatValue
-              ? formatValue(numericVal, entry.name)
-              : String(entry.value);
+          const entryName =
+            entry.name !== undefined ? String(entry.name) : undefined;
+
+          let display: string;
+          if (Array.isArray(entry.value) && entry.value.length === 2) {
+            const lo = Number(entry.value[0]);
+            const hi = Number(entry.value[1]);
+            display =
+              !Number.isNaN(lo) && !Number.isNaN(hi) && formatValue
+                ? `${formatValue(lo, entryName)} – ${formatValue(hi, entryName)}`
+                : `${entry.value[0]} – ${entry.value[1]}`;
+          } else {
+            const numericVal = Number(entry.value);
+            display =
+              !Number.isNaN(numericVal) && formatValue
+                ? formatValue(numericVal, entryName)
+                : String(entry.value);
+          }
+
           return (
             <div key={idx} className="flex items-center justify-between gap-3">
               <span style={{ color: "var(--ink-secondary)" }}>
-                {entry.name}:
+                {entryName ?? "Value"}:
               </span>
-              <span className="font-medium" style={{ color: "var(--ink-primary)" }}>
+              <span
+                className="font-medium"
+                style={{ color: "var(--ink-primary)" }}
+              >
                 {display}
               </span>
             </div>
