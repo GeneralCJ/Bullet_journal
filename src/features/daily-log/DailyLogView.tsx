@@ -5,6 +5,7 @@ import {
   formatYearSubtitle,
   isTodayDateKey,
 } from "../../shared/dateUtils";
+import { TodayHabitsPane } from "../habits/TodayHabitsPane";
 import { DayQualityPill } from "./DayQualityPill";
 import { EntryRow } from "./EntryRow";
 import { RapidEntryInput } from "./RapidEntryInput";
@@ -304,63 +305,8 @@ export function DailyLogView({
             />
           </section>
 
-          {/* Right Pane (40%): Clean M3 Habits & Trackers Placeholder Shell */}
-          <aside
-            className="h-fit rounded-lg border p-6"
-            style={{
-              backgroundColor: "var(--paper-surface)",
-              borderColor: "var(--paper-rule)",
-            }}
-          >
-            <div
-              className="mb-4 flex items-center justify-between border-b pb-3"
-              style={{ borderColor: "var(--paper-rule)" }}
-            >
-              <h2
-                className="font-serif text-xl font-semibold"
-                style={{ color: "var(--ink-primary)" }}
-              >
-                Today&apos;s Habits &amp; Trackers
-              </h2>
-              <span
-                className="rounded border px-1.5 py-0.5 font-mono text-[11px]"
-                style={{
-                  backgroundColor: "var(--paper-elevated)",
-                  borderColor: "var(--paper-rule)",
-                  color: "var(--ink-muted)",
-                }}
-              >
-                M3 Ready
-              </span>
-            </div>
-
-            <p
-              className="text-sm leading-relaxed"
-              style={{ color: "var(--ink-secondary)" }}
-            >
-              Your 6-type habit, metric, and timestamped supplement engine will
-              dock here in Milestone 3.
-            </p>
-
-            <ul className="mt-4 space-y-2">
-              {[
-                "Boolean habits (Workout, Running)",
-                "Count targets (e.g. 2x daily)",
-                "Numeric metrics (Weight + 7d avg)",
-                "Time & duration logs (Wake-up, Study)",
-                "Timestamped stacks (Supplements, Skincare)",
-              ].map((item) => (
-                <li
-                  key={item}
-                  className="paper-row flex items-center gap-2 py-2 text-xs"
-                  style={{ color: "var(--ink-muted)" }}
-                >
-                  <span className="font-mono">○</span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </aside>
+          {/* Right Pane (40%): 6-Type Habits, Metrics & Supplements */}
+          <TodayHabitsPane selectedDate={selectedDate} />
         </div>
       )}
     </main>
