@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HabitAnalyticsView } from "./features/analytics/HabitAnalyticsView";
 import { CollectionsModal } from "./features/collections/CollectionsModal";
 import { useCollections } from "./features/collections/useCollections";
 import { DailyLogView } from "./features/daily-log/DailyLogView";
@@ -20,6 +21,9 @@ export function App() {
     Number(initialDate.slice(0, 4))
   );
   const [dailyMode, setDailyMode] = useState<"today" | "weekly">("today");
+  const [analyticsTrackerId, setAnalyticsTrackerId] = useState<string | null>(
+    null
+  );
   const [collectionsModalOpen, setCollectionsModalOpen] = useState(false);
 
   const { theme, toggleTheme } = usePaperTheme();
@@ -44,6 +48,11 @@ export function App() {
     setSelectedYear(Number(dateKey.slice(0, 4)));
     setDailyMode("today");
     setActiveTab("daily");
+  }
+
+  function openTrackerGraph(trackerId?: string) {
+    if (trackerId) setAnalyticsTrackerId(trackerId);
+    setActiveTab("analytics");
   }
 
   return (
@@ -106,8 +115,17 @@ export function App() {
             setSelectedMonthKey(getMonthKeyFromDate(dk));
             setSelectedYear(Number(dk.slice(0, 4)));
           }}
+          onOpenGraph={openTrackerGraph}
           collections={collections}
           collectionsById={collectionsById}
+        />
+      )}
+
+      {activeTab === "analytics" && (
+        <HabitAnalyticsView
+          initialTrackerId={analyticsTrackerId}
+          anchorDate={selectedDate}
+          onSelectDate={openDateInDailyLog}
         />
       )}
 

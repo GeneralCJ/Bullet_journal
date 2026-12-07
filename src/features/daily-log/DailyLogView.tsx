@@ -19,6 +19,7 @@ interface DailyLogViewProps {
   dailyMode: "today" | "weekly";
   onChangeDailyMode: (mode: "today" | "weekly") => void;
   onSelectDate: (dateKey: string) => void;
+  onOpenGraph?: (trackerId?: string) => void;
   collections: Collection[];
   collectionsById: Map<string, Collection>;
 }
@@ -28,6 +29,7 @@ export function DailyLogView({
   dailyMode,
   onChangeDailyMode,
   onSelectDate,
+  onOpenGraph,
   collections,
   collectionsById,
 }: DailyLogViewProps) {
@@ -306,7 +308,10 @@ export function DailyLogView({
           </section>
 
           {/* Right Pane (40%): 6-Type Habits, Metrics & Supplements */}
-          <TodayHabitsPane selectedDate={selectedDate} />
+          <TodayHabitsPane
+            selectedDate={selectedDate}
+            onOpenGraph={onOpenGraph}
+          />
         </div>
       )}
     </main>

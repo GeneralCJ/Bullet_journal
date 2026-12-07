@@ -14,7 +14,7 @@ import {
 } from "./calendarUtils";
 import { addDaysToDateKey, getTodayDateKey, isTodayDateKey } from "./dateUtils";
 
-export type NotebookTab = "future" | "monthly" | "daily";
+export type NotebookTab = "future" | "monthly" | "daily" | "analytics";
 
 interface PaperHeaderProps {
   activeTab: NotebookTab;
@@ -83,6 +83,7 @@ export function PaperHeader({
                 { id: "future", label: "Future Log" },
                 { id: "monthly", label: "Monthly Log" },
                 { id: "daily", label: "Daily Log" },
+                { id: "analytics", label: "Graphs" },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;

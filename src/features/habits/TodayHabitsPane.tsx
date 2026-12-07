@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Archive,
+  BarChart3,
   Check,
   Clock,
   Minus,
@@ -30,6 +31,7 @@ import { useHabits } from "./useHabits";
 interface TodayHabitsPaneProps {
   selectedDate: string;
   onOpenSheet?: (trackerId?: string) => void;
+  onOpenGraph?: (trackerId?: string) => void;
 }
 
 interface TrackerCardProps {
@@ -47,6 +49,7 @@ interface TrackerCardProps {
   onEditTracker: (tracker: Tracker) => void;
   onArchiveTracker: (id: string) => Promise<void>;
   onOpenSheet?: (trackerId: string) => void;
+  onOpenGraph?: (trackerId: string) => void;
 }
 
 function TrackerCard({
@@ -64,6 +67,7 @@ function TrackerCard({
   onEditTracker,
   onArchiveTracker,
   onOpenSheet,
+  onOpenGraph,
 }: TrackerCardProps) {
   const config = parseTrackerConfig(tracker.config_json);
   const countdownText = formatCountdownBadge(
@@ -197,6 +201,19 @@ function TrackerCard({
           >
             <PenLine className="h-3.5 w-3.5" />
           </button>
+
+          {onOpenGraph && (
+            <button
+              type="button"
+              onClick={() => onOpenGraph(tracker.id)}
+              title="Open 1M / 6M / 1Y analytics graph"
+              aria-label="Open analytics graph"
+              className="flex h-6 w-6 items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-100"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+            </button>
+          )}
 
           {onOpenSheet && (
             <button
@@ -659,6 +676,7 @@ function TrackerCard({
 export function TodayHabitsPane({
   selectedDate,
   onOpenSheet,
+  onOpenGraph,
 }: TodayHabitsPaneProps) {
   const {
     activeTrackers,
@@ -793,6 +811,7 @@ export function TodayHabitsPane({
               }}
               onArchiveTracker={(id) => setTrackerArchived(id, true)}
               onOpenSheet={(tid) => openSheet(tid)}
+              onOpenGraph={onOpenGraph}
             />
           ))}
         </div>
