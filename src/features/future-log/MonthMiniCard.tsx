@@ -13,6 +13,7 @@ import { getTodayDateKey } from "../../shared/dateUtils";
 interface MonthMiniCardProps {
   year: number;
   monthIndex0: number;
+  isCurrentMonth?: boolean;
   entries: Entry[];
   themeValue: string;
   themeState?: "idle" | "unsaved" | "saving" | "saved";
@@ -28,6 +29,7 @@ interface MonthMiniCardProps {
 export function MonthMiniCard({
   year,
   monthIndex0,
+  isCurrentMonth = false,
   entries,
   themeValue,
   themeState = "idle",
@@ -62,10 +64,12 @@ export function MonthMiniCard({
 
   return (
     <article
-      className="flex flex-col rounded-lg border p-4"
+      className="flex h-full flex-col rounded-lg border p-4"
       style={{
         backgroundColor: "var(--paper-elevated)",
-        borderColor: "var(--paper-rule)",
+        borderColor: isCurrentMonth
+          ? "var(--ink-accent)"
+          : "var(--paper-rule)",
       }}
     >
       {/* Month Header -> Jumps to Monthly Log */}

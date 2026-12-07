@@ -84,7 +84,7 @@ export function UnfinishedTasksBanner({
         )}
       </div>
 
-      <ul className="max-h-48 divide-y overflow-y-auto" style={{ borderColor: "var(--paper-rule)" }}>
+      <ul className="divide-y" style={{ borderColor: "var(--paper-rule)" }}>
         {tasks.map((task) => {
           const col = task.collection_id
             ? collectionsById.get(task.collection_id)

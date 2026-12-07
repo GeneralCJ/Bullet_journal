@@ -25,7 +25,7 @@ export function App() {
   const [selectedYear, setSelectedYear] = useState<number>(() =>
     Number(initialDate.slice(0, 4))
   );
-  const [dailyMode, setDailyMode] = useState<"today" | "weekly">("today");
+  const [dailyMode, setDailyMode] = useState<"today" | "weekly">("weekly");
   const [analyticsTrackerId, setAnalyticsTrackerId] = useState<string | null>(
     null
   );

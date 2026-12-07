@@ -1,4 +1,6 @@
-import { formatMonthKey } from "../../shared/calendarUtils";
+import { useEffect, useRef } from "react";
+import { formatMonthKey, getMonthKeyFromDate } from "../../shared/calendarUtils";
+import { getTodayDateKey } from "../../shared/dateUtils";
 import { MonthMiniCard } from "./MonthMiniCard";
 import { useFutureLog } from "./useFutureLog";
 
@@ -24,6 +26,18 @@ export function FutureLogView({
     handleThemeChange,
     saveMonthTheme,
   } = useFutureLog(year);
+
+  const currentMonthKey = getMonthKeyFromDate(getTodayDateKey());
+  const currentMonthCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!loading && currentMonthKey.startsWith(`${year}-`)) {
+      currentMonthCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [loading, year, currentMonthKey]);
 
   return (
     <main className="paper-dots min-h-[calc(100vh-57px)] px-5 py-6">
@@ -60,22 +74,28 @@ export function FutureLogView({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 12 }, (_, monthIndex0) => {
             const monthKey = formatMonthKey(year, monthIndex0);
+            const isCurrentMonth = monthKey === currentMonthKey;
             return (
-              <MonthMiniCard
+              <div
                 key={monthKey}
-                year={year}
-                monthIndex0={monthIndex0}
-                entries={entriesByMonth.get(monthKey) ?? []}
-                themeValue={themeDrafts[monthKey] ?? ""}
-                themeState={themeStates[monthKey] ?? "idle"}
-                onOpenMonth={onOpenMonth}
-                onOpenDate={onOpenDate}
-                onAddMilestone={addMilestone}
-                onToggleMilestone={toggleMilestone}
-                onDeleteMilestone={removeMilestone}
-                onThemeChange={handleThemeChange}
-                onThemeSave={(mk) => saveMonthTheme(mk)}
-              />
+                ref={isCurrentMonth ? currentMonthCardRef : undefined}
+              >
+                <MonthMiniCard
+                  year={year}
+                  monthIndex0={monthIndex0}
+                  isCurrentMonth={isCurrentMonth}
+                  entries={entriesByMonth.get(monthKey) ?? []}
+                  themeValue={themeDrafts[monthKey] ?? ""}
+                  themeState={themeStates[monthKey] ?? "idle"}
+                  onOpenMonth={onOpenMonth}
+                  onOpenDate={onOpenDate}
+                  onAddMilestone={addMilestone}
+                  onToggleMilestone={toggleMilestone}
+                  onDeleteMilestone={removeMilestone}
+                  onThemeChange={handleThemeChange}
+                  onThemeSave={(mk) => saveMonthTheme(mk)}
+                />
+              </div>
             );
           })}
         </div>
