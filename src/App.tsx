@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HabitAnalyticsView } from "./features/analytics/HabitAnalyticsView";
 import { RestoreConfirmModal } from "./features/backup/RestoreConfirmModal";
 import { useBackup } from "./features/backup/useBackup";
@@ -14,6 +14,10 @@ import { EndpaperBackdrop } from "./shared/EndpaperMotif";
 import { useColourPalette } from "./shared/useColourPalette";
 import { useEndpaperSetting } from "./shared/useEndpaperSetting";
 import { usePaperTheme } from "./shared/usePaperTheme";
+import {
+  getWidgetVisibility,
+  togglePinnedWidgetFromMain,
+} from "./shared/widgetWindowActions";
 
 export function App() {
   const initialDate = getTodayDateKey();
@@ -47,7 +51,17 @@ export function App() {
   const { theme, toggleTheme } = usePaperTheme();
   const { showMotif, toggleMotif } = useEndpaperSetting();
   const { paletteId, selectPalette } = useColourPalette();
+  const [widgetPinned, setWidgetPinned] = useState(false);
   const backup = useBackup();
+
+  useEffect(() => {
+    const syncVisibility = () => {
+      void getWidgetVisibility().then(setWidgetPinned);
+    };
+    syncVisibility();
+    window.addEventListener("focus", syncVisibility);
+    return () => window.removeEventListener("focus", syncVisibility);
+  }, []);
   const {
     collections,
     activeCollections,
@@ -114,6 +128,10 @@ export function App() {
         paletteId={paletteId}
         onSelectPalette={(id) => {
           void selectPalette(id);
+        }}
+        widgetPinned={widgetPinned}
+        onTogglePinnedWidget={() => {
+          void togglePinnedWidgetFromMain().then(setWidgetPinned);
         }}
         onOpenCollections={() => setCollectionsModalOpen(true)}
         collectionCount={activeCollections.length}

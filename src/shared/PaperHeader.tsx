@@ -7,6 +7,7 @@ import {
   HardDrive,
   Moon,
   Palette,
+  Pin,
   Sun,
   Tag,
 } from "lucide-react";
@@ -53,6 +54,8 @@ interface PaperHeaderProps {
   onToggleMotif?: () => void;
   paletteId?: WadaPaletteId;
   onSelectPalette?: (id: WadaPaletteId) => void;
+  widgetPinned?: boolean;
+  onTogglePinnedWidget?: () => void;
   onOpenCollections: () => void;
   collectionCount: number;
   backup: HeaderBackupProps;
@@ -74,6 +77,8 @@ export function PaperHeader({
   onToggleMotif,
   paletteId = "default",
   onSelectPalette,
+  widgetPinned = false,
+  onTogglePinnedWidget,
   onOpenCollections,
   collectionCount,
   backup,
@@ -349,6 +354,36 @@ export function PaperHeader({
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
+          )}
+
+          {onTogglePinnedWidget && (
+            <button
+              type="button"
+              onClick={onTogglePinnedWidget}
+              aria-pressed={widgetPinned}
+              title={
+                widgetPinned
+                  ? "Hide pinned desktop panel (Alt+Shift+B)"
+                  : "Pin Today's Tasks & WNDT panel onto desktop (Left / anywhere)"
+              }
+              className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: widgetPinned
+                  ? "var(--btn-primary-bg)"
+                  : "var(--btn-secondary-bg)",
+                borderColor: widgetPinned
+                  ? "var(--btn-primary-border)"
+                  : "var(--btn-secondary-border)",
+                color: widgetPinned
+                  ? "var(--btn-primary-fg)"
+                  : "var(--btn-secondary-fg)",
+              }}
+            >
+              <Pin className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {widgetPinned ? "Pinned" : "Pin Left"}
+              </span>
+            </button>
           )}
 
           <button
