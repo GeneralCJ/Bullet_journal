@@ -10,7 +10,7 @@ import { MonthlyLogView } from "./features/monthly-log/MonthlyLogView";
 import { getMonthKeyFromDate } from "./shared/calendarUtils";
 import { getTodayDateKey } from "./shared/dateUtils";
 import { PaperHeader, type NotebookTab } from "./shared/PaperHeader";
-import { EndpaperBackdrop } from "./shared/EndpaperMotif";
+import { EndpaperBackdrop, EndpaperColophon } from "./shared/EndpaperMotif";
 import { useEndpaperSetting } from "./shared/useEndpaperSetting";
 import { usePaperTheme } from "./shared/usePaperTheme";
 
@@ -155,6 +155,8 @@ export function App() {
             showMotif={showMotif}
           />
         )}
+
+        {showMotif && <EndpaperColophon />}
       </div>
 
       <CollectionsModal
