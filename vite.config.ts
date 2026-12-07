@@ -8,6 +8,16 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig(() => ({
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    include: [
+      "recharts",
+      "lucide-react",
+      "@tauri-apps/api/event",
+      "@tauri-apps/api/window",
+      "@tauri-apps/api/webviewWindow",
+      "@tauri-apps/plugin-sql",
+    ],
+  },
   clearScreen: false,
   server: {
     port: 1420,
