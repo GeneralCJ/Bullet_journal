@@ -21,6 +21,7 @@ import {
 import { getHeatmapWindow, type HeatmapRange } from "../../shared/calendarUtils";
 import { addDaysToDateKey } from "../../shared/dateUtils";
 import { DayQualityHeatmap } from "../../shared/DayQualityHeatmap";
+import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { formatMinutes } from "../../shared/timeParser";
 import { formatDuration, parseTrackerConfig } from "../../shared/trackerUtils";
 import { HabitHeatmapGrid } from "./HabitHeatmapGrid";
@@ -31,6 +32,7 @@ interface HabitAnalyticsViewProps {
   initialTrackerId: string | null;
   anchorDate: string;
   onSelectDate: (dateKey: string) => void;
+  showMotif?: boolean;
 }
 
 const AXIS_TICK_STYLE = {
@@ -43,6 +45,7 @@ export function HabitAnalyticsView({
   initialTrackerId,
   anchorDate,
   onSelectDate,
+  showMotif = true,
 }: HabitAnalyticsViewProps) {
   const {
     trackers,
@@ -240,6 +243,7 @@ export function HabitAnalyticsView({
               borderColor: "var(--paper-rule)",
             }}
           >
+            {showMotif && <EndpaperEmblem className="mb-3" />}
             <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
               No trackers created yet.
             </p>

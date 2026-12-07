@@ -26,12 +26,14 @@ import {
 } from "../../shared/trackerUtils";
 import { TrackerModal } from "./TrackerModal";
 import { TrackerSheetModal } from "./TrackerSheetModal";
+import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { useHabits } from "./useHabits";
 
 interface TodayHabitsPaneProps {
   selectedDate: string;
   onOpenSheet?: (trackerId?: string) => void;
   onOpenGraph?: (trackerId?: string) => void;
+  showMotif?: boolean;
 }
 
 interface TrackerCardProps {
@@ -677,6 +679,7 @@ export function TodayHabitsPane({
   selectedDate,
   onOpenSheet,
   onOpenGraph,
+  showMotif = true,
 }: TodayHabitsPaneProps) {
   const {
     activeTrackers,
@@ -781,6 +784,7 @@ export function TodayHabitsPane({
             borderColor: "var(--paper-rule-strong)",
           }}
         >
+          {showMotif && <EndpaperEmblem className="mb-3" />}
           <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
             No habits or supplements configured yet.
           </p>

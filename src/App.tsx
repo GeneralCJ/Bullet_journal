@@ -10,6 +10,8 @@ import { MonthlyLogView } from "./features/monthly-log/MonthlyLogView";
 import { getMonthKeyFromDate } from "./shared/calendarUtils";
 import { getTodayDateKey } from "./shared/dateUtils";
 import { PaperHeader, type NotebookTab } from "./shared/PaperHeader";
+import { EndpaperBackdrop } from "./shared/EndpaperMotif";
+import { useEndpaperSetting } from "./shared/useEndpaperSetting";
 import { usePaperTheme } from "./shared/usePaperTheme";
 
 export function App() {
@@ -29,6 +31,7 @@ export function App() {
   const [collectionsModalOpen, setCollectionsModalOpen] = useState(false);
 
   const { theme, toggleTheme } = usePaperTheme();
+  const { showMotif, toggleMotif } = useEndpaperSetting();
   const backup = useBackup();
   const {
     collections,
@@ -60,12 +63,14 @@ export function App() {
 
   return (
     <div
-      className="min-h-screen transition-colors duration-150"
+      className="relative min-h-screen transition-colors duration-150"
       style={{
         backgroundColor: "var(--paper-bg)",
         color: "var(--ink-primary)",
       }}
     >
+      {showMotif && <EndpaperBackdrop />}
+
       <PaperHeader
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -87,6 +92,10 @@ export function App() {
         onToggleTheme={() => {
           void toggleTheme();
         }}
+        showMotif={showMotif}
+        onToggleMotif={() => {
+          void toggleMotif();
+        }}
         onOpenCollections={() => setCollectionsModalOpen(true)}
         collectionCount={activeCollections.length}
         backup={{
@@ -103,46 +112,50 @@ export function App() {
         }}
       />
 
-      {activeTab === "future" && (
-        <FutureLogView
-          year={selectedYear}
-          onOpenMonth={openMonthInMonthlyLog}
-          onOpenDate={openDateInDailyLog}
-        />
-      )}
+      <div className="relative z-10">
+        {activeTab === "future" && (
+          <FutureLogView
+            year={selectedYear}
+            onOpenMonth={openMonthInMonthlyLog}
+            onOpenDate={openDateInDailyLog}
+          />
+        )}
 
-      {activeTab === "monthly" && (
-        <MonthlyLogView
-          monthKey={selectedMonthKey}
-          collections={collections}
-          collectionsById={collectionsById}
-          onOpenDate={openDateInDailyLog}
-        />
-      )}
+        {activeTab === "monthly" && (
+          <MonthlyLogView
+            monthKey={selectedMonthKey}
+            collections={collections}
+            collectionsById={collectionsById}
+            onOpenDate={openDateInDailyLog}
+          />
+        )}
 
-      {activeTab === "daily" && (
-        <DailyLogView
-          selectedDate={selectedDate}
-          dailyMode={dailyMode}
-          onChangeDailyMode={setDailyMode}
-          onSelectDate={(dk) => {
-            setSelectedDate(dk);
-            setSelectedMonthKey(getMonthKeyFromDate(dk));
-            setSelectedYear(Number(dk.slice(0, 4)));
-          }}
-          onOpenGraph={openTrackerGraph}
-          collections={collections}
-          collectionsById={collectionsById}
-        />
-      )}
+        {activeTab === "daily" && (
+          <DailyLogView
+            selectedDate={selectedDate}
+            dailyMode={dailyMode}
+            onChangeDailyMode={setDailyMode}
+            onSelectDate={(dk) => {
+              setSelectedDate(dk);
+              setSelectedMonthKey(getMonthKeyFromDate(dk));
+              setSelectedYear(Number(dk.slice(0, 4)));
+            }}
+            onOpenGraph={openTrackerGraph}
+            collections={collections}
+            collectionsById={collectionsById}
+            showMotif={showMotif}
+          />
+        )}
 
-      {activeTab === "analytics" && (
-        <HabitAnalyticsView
-          initialTrackerId={analyticsTrackerId}
-          anchorDate={selectedDate}
-          onSelectDate={openDateInDailyLog}
-        />
-      )}
+        {activeTab === "analytics" && (
+          <HabitAnalyticsView
+            initialTrackerId={analyticsTrackerId}
+            anchorDate={selectedDate}
+            onSelectDate={openDateInDailyLog}
+            showMotif={showMotif}
+          />
+        )}
+      </div>
 
       <CollectionsModal
         open={collectionsModalOpen}

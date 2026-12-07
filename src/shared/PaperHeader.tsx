@@ -3,6 +3,7 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Feather,
   HardDrive,
   Moon,
   Sun,
@@ -45,6 +46,8 @@ interface PaperHeaderProps {
   dailyMode: "today" | "weekly";
   theme: PaperTheme;
   onToggleTheme: () => void;
+  showMotif?: boolean;
+  onToggleMotif?: () => void;
   onOpenCollections: () => void;
   collectionCount: number;
   backup: HeaderBackupProps;
@@ -62,6 +65,8 @@ export function PaperHeader({
   dailyMode,
   theme,
   onToggleTheme,
+  showMotif = true,
+  onToggleMotif,
   onOpenCollections,
   collectionCount,
   backup,
@@ -396,6 +401,34 @@ export function PaperHeader({
               }}
             />
           </div>
+
+          {onToggleMotif && (
+            <button
+              type="button"
+              onClick={onToggleMotif}
+              aria-pressed={showMotif}
+              title={
+                showMotif
+                  ? "Hide Stationery Endpaper Motif"
+                  : "Show Stationery Endpaper Motif"
+              }
+              className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors hover:opacity-90"
+              style={{
+                backgroundColor: showMotif
+                  ? "var(--paper-surface)"
+                  : "var(--paper-elevated)",
+                borderColor: showMotif
+                  ? "var(--paper-rule-strong)"
+                  : "var(--paper-rule)",
+                color: showMotif
+                  ? "var(--ink-primary)"
+                  : "var(--ink-muted)",
+              }}
+            >
+              <Feather className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Motif</span>
+            </button>
+          )}
 
           <button
             type="button"

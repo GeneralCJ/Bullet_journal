@@ -6,6 +6,7 @@ import {
   isTodayDateKey,
 } from "../../shared/dateUtils";
 import { TodayHabitsPane } from "../habits/TodayHabitsPane";
+import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { DayQualityPill } from "./DayQualityPill";
 import { EntryRow } from "./EntryRow";
 import { RapidEntryInput } from "./RapidEntryInput";
@@ -22,6 +23,7 @@ interface DailyLogViewProps {
   onOpenGraph?: (trackerId?: string) => void;
   collections: Collection[];
   collectionsById: Map<string, Collection>;
+  showMotif?: boolean;
 }
 
 export function DailyLogView({
@@ -32,6 +34,7 @@ export function DailyLogView({
   onOpenGraph,
   collections,
   collectionsById,
+  showMotif = true,
 }: DailyLogViewProps) {
   const {
     entries,
@@ -214,6 +217,7 @@ export function DailyLogView({
                 className="border-y py-8 text-center"
                 style={{ borderColor: "var(--paper-rule)" }}
               >
+                {showMotif && <EndpaperEmblem className="mb-3" />}
                 <p
                   className="text-sm"
                   style={{ color: "var(--ink-secondary)" }}
@@ -311,6 +315,7 @@ export function DailyLogView({
           <TodayHabitsPane
             selectedDate={selectedDate}
             onOpenGraph={onOpenGraph}
+            showMotif={showMotif}
           />
         </div>
       )}
