@@ -122,7 +122,13 @@ export function HabitAnalyticsView({
     <main className="paper-dots min-h-[calc(100vh-57px)] px-5 py-6">
       <div className="mx-auto max-w-7xl space-y-6">
         {/* Top Controls: Tracker Picker + 1M | 6M | 1Y */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div
+          className="flex flex-wrap items-center justify-between gap-4 rounded-lg border px-5 py-3.5"
+          style={{
+            backgroundColor: "var(--paper-surface)",
+            borderColor: "var(--paper-rule)",
+          }}
+        >
           <div>
             <h1
               className="font-serif text-2xl font-semibold tracking-tight"

@@ -27,7 +27,13 @@ export function FutureLogView({
   return (
     <main className="paper-dots min-h-[calc(100vh-57px)] px-5 py-6">
       <div className="mx-auto max-w-7xl">
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <div
+          className="mb-5 flex flex-wrap items-baseline justify-between gap-2 rounded-lg border px-5 py-3.5"
+          style={{
+            backgroundColor: "var(--paper-surface)",
+            borderColor: "var(--paper-rule)",
+          }}
+        >
           <div>
             <h1
               className="font-serif text-2xl font-semibold tracking-tight"
