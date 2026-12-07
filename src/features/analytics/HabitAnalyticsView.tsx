@@ -179,11 +179,11 @@ export function HabitAnalyticsView({
                   style={{
                     backgroundColor:
                       range === option
-                        ? "var(--paper-elevated)"
+                        ? "var(--btn-primary-bg)"
                         : "transparent",
                     color:
                       range === option
-                        ? "var(--ink-primary)"
+                        ? "var(--btn-primary-fg)"
                         : "var(--ink-muted)",
                   }}
                 >

@@ -91,10 +91,10 @@ export function DailyLogView({
             className="rounded px-3 py-1 text-xs font-medium transition-colors"
             style={{
               backgroundColor:
-                dailyMode === "today" ? "var(--paper-elevated)" : "transparent",
+                dailyMode === "today" ? "var(--btn-primary-bg)" : "transparent",
               color:
                 dailyMode === "today"
-                  ? "var(--ink-primary)"
+                  ? "var(--btn-primary-fg)"
                   : "var(--ink-secondary)",
             }}
           >
@@ -107,11 +107,11 @@ export function DailyLogView({
             style={{
               backgroundColor:
                 dailyMode === "weekly"
-                  ? "var(--paper-elevated)"
+                  ? "var(--btn-primary-bg)"
                   : "transparent",
               color:
                 dailyMode === "weekly"
-                  ? "var(--ink-primary)"
+                  ? "var(--btn-primary-fg)"
                   : "var(--ink-secondary)",
             }}
           >

@@ -356,9 +356,9 @@ export function PaperHeader({
             onClick={onOpenCollections}
             className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors hover:opacity-90"
             style={{
-              backgroundColor: "var(--paper-elevated)",
-              borderColor: "var(--paper-rule)",
-              color: "var(--ink-secondary)",
+              backgroundColor: "var(--btn-secondary-bg)",
+              borderColor: "var(--btn-secondary-border)",
+              color: "var(--btn-secondary-fg)",
             }}
           >
             <Tag className="h-3.5 w-3.5" />
@@ -367,8 +367,8 @@ export function PaperHeader({
               <span
                 className="rounded px-1 font-mono text-[10px]"
                 style={{
-                  backgroundColor: "var(--paper-surface)",
-                  color: "var(--ink-muted)",
+                  backgroundColor: "var(--paper-bg)",
+                  color: "var(--ink-secondary)",
                 }}
               >
                 {collectionCount}
@@ -394,11 +394,11 @@ export function PaperHeader({
               style={{
                 backgroundColor: backupOpen
                   ? "var(--paper-bg)"
-                  : "var(--paper-elevated)",
+                  : "var(--btn-secondary-bg)",
                 borderColor: backupOpen
                   ? "var(--ink-accent)"
-                  : "var(--paper-rule)",
-                color: "var(--ink-secondary)",
+                  : "var(--btn-secondary-border)",
+                color: "var(--btn-secondary-fg)",
               }}
             >
               <HardDrive className="h-3.5 w-3.5" />
@@ -441,13 +441,13 @@ export function PaperHeader({
               className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors hover:opacity-90"
               style={{
                 backgroundColor: showMotif
-                  ? "var(--paper-surface)"
+                  ? "var(--btn-secondary-bg)"
                   : "var(--paper-elevated)",
                 borderColor: showMotif
-                  ? "var(--paper-rule-strong)"
+                  ? "var(--btn-secondary-border)"
                   : "var(--paper-rule)",
                 color: showMotif
-                  ? "var(--ink-primary)"
+                  ? "var(--btn-secondary-fg)"
                   : "var(--ink-muted)",
               }}
             >
@@ -521,9 +521,9 @@ export function PaperHeader({
             }
             className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors hover:opacity-90"
             style={{
-              backgroundColor: "var(--paper-elevated)",
-              borderColor: "var(--paper-rule)",
-              color: "var(--ink-secondary)",
+              backgroundColor: "var(--btn-secondary-bg)",
+              borderColor: "var(--btn-secondary-border)",
+              color: "var(--btn-secondary-fg)",
             }}
           >
             {theme === "light" ? (

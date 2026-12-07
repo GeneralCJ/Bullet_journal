@@ -71,11 +71,11 @@ export function UnfinishedTasksBanner({
             onClick={() => {
               void onCarryAllYesterday();
             }}
-            className="flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium transition-opacity hover:opacity-90"
+            className="flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-90"
             style={{
-              backgroundColor: "var(--paper-elevated)",
-              borderColor: "var(--ink-accent)",
-              color: "var(--ink-accent)",
+              backgroundColor: "var(--btn-primary-bg)",
+              borderColor: "var(--btn-primary-border)",
+              color: "var(--btn-primary-fg)",
             }}
           >
             <span>Carry All Yesterday&apos;s ({yesterdayCount})</span>
@@ -152,9 +152,9 @@ export function UnfinishedTasksBanner({
                   title="Carry Forward to this day (>)"
                   className="flex items-center gap-0.5 rounded border px-1.5 py-0.5 font-mono text-[11px] hover:opacity-90"
                   style={{
-                    backgroundColor: "var(--paper-elevated)",
-                    borderColor: "var(--paper-rule-strong)",
-                    color: "var(--ink-accent)",
+                    backgroundColor: "var(--btn-secondary-bg)",
+                    borderColor: "var(--btn-secondary-border)",
+                    color: "var(--btn-secondary-fg)",
                   }}
                 >
                   <span>&gt;</span>

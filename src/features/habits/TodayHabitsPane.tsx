@@ -735,11 +735,11 @@ export function TodayHabitsPane({
             <button
               type="button"
               onClick={() => openSheet(activeTrackers[0]?.id)}
-              className="flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium hover:opacity-90"
+              className="flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium transition-opacity hover:opacity-90"
               style={{
-                backgroundColor: "var(--paper-elevated)",
-                borderColor: "var(--paper-rule)",
-                color: "var(--ink-secondary)",
+                backgroundColor: "var(--btn-secondary-bg)",
+                borderColor: "var(--btn-secondary-border)",
+                color: "var(--btn-secondary-fg)",
               }}
             >
               <Table2 className="h-3.5 w-3.5" />
@@ -753,11 +753,11 @@ export function TodayHabitsPane({
               setEditingTracker(null);
               setModalOpen(true);
             }}
-            className="flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium hover:opacity-90"
+            className="flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-90"
             style={{
-              backgroundColor: "var(--paper-elevated)",
-              borderColor: "var(--ink-accent)",
-              color: "var(--ink-accent)",
+              backgroundColor: "var(--btn-primary-bg)",
+              borderColor: "var(--btn-primary-border)",
+              color: "var(--btn-primary-fg)",
             }}
           >
             <Plus className="h-3.5 w-3.5" />
