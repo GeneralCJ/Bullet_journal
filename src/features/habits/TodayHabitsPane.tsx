@@ -24,6 +24,7 @@ import {
   parseTrackerConfig,
 } from "../../shared/trackerUtils";
 import { TrackerModal } from "./TrackerModal";
+import { TrackerSheetModal } from "./TrackerSheetModal";
 import { useHabits } from "./useHabits";
 
 interface TodayHabitsPaneProps {
@@ -680,6 +681,14 @@ export function TodayHabitsPane({
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTracker, setEditingTracker] = useState<Tracker | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetTrackerId, setSheetTrackerId] = useState<string | null>(null);
+
+  function openSheet(trackerId?: string) {
+    setSheetTrackerId(trackerId ?? activeTrackers[0]?.id ?? null);
+    setSheetOpen(true);
+    onOpenSheet?.(trackerId);
+  }
 
   return (
     <aside
@@ -701,10 +710,10 @@ export function TodayHabitsPane({
         </h2>
 
         <div className="flex items-center gap-1.5">
-          {onOpenSheet && activeTrackers.length > 0 && (
+          {activeTrackers.length > 0 && (
             <button
               type="button"
-              onClick={() => onOpenSheet(activeTrackers[0]?.id)}
+              onClick={() => openSheet(activeTrackers[0]?.id)}
               className="flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium hover:opacity-90"
               style={{
                 backgroundColor: "var(--paper-elevated)",
@@ -783,7 +792,7 @@ export function TodayHabitsPane({
                 setModalOpen(true);
               }}
               onArchiveTracker={(id) => setTrackerArchived(id, true)}
-              onOpenSheet={onOpenSheet}
+              onOpenSheet={(tid) => openSheet(tid)}
             />
           ))}
         </div>
@@ -797,6 +806,14 @@ export function TodayHabitsPane({
         onSave={saveTracker}
         onRestoreArchived={(id) => setTrackerArchived(id, false)}
         onDelete={deleteTracker}
+      />
+
+      <TrackerSheetModal
+        open={sheetOpen}
+        trackers={activeTrackers}
+        initialTrackerId={sheetTrackerId}
+        anchorDate={selectedDate}
+        onClose={() => setSheetOpen(false)}
       />
     </aside>
   );
