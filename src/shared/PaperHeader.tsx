@@ -1,12 +1,18 @@
+import { useEffect, useRef, useState } from "react";
 import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  HardDrive,
   Moon,
   Sun,
   Tag,
 } from "lucide-react";
 import type { PaperTheme } from "../db/types";
+import { BackupPopover } from "../features/backup/BackupPopover";
+import type { SavedToastState } from "../features/backup/useBackup";
+import type { BackupStalenessInfo } from "../services/backup/backupUtils";
+import type { SyncStatus } from "../services/sync/types";
 import {
   addMonthsToMonthKey,
   formatMonthTitle,
@@ -15,6 +21,17 @@ import {
 import { addDaysToDateKey, getTodayDateKey, isTodayDateKey } from "./dateUtils";
 
 export type NotebookTab = "future" | "monthly" | "daily" | "analytics";
+
+export interface HeaderBackupProps {
+  staleness: BackupStalenessInfo;
+  syncStatus: SyncStatus;
+  exporting: boolean;
+  restoring: boolean;
+  savedToast: SavedToastState | null;
+  errorMessage: string | null;
+  onExportLocal: () => void;
+  onStartRestore: () => Promise<boolean>;
+}
 
 interface PaperHeaderProps {
   activeTab: NotebookTab;
@@ -30,6 +47,7 @@ interface PaperHeaderProps {
   onToggleTheme: () => void;
   onOpenCollections: () => void;
   collectionCount: number;
+  backup: HeaderBackupProps;
 }
 
 export function PaperHeader({
@@ -46,7 +64,32 @@ export function PaperHeader({
   onToggleTheme,
   onOpenCollections,
   collectionCount,
+  backup,
 }: PaperHeaderProps) {
+  const [backupOpen, setBackupOpen] = useState(false);
+  const backupContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!backupOpen) return;
+    function handleMouseDown(e: MouseEvent) {
+      if (
+        backupContainerRef.current &&
+        !backupContainerRef.current.contains(e.target as Node)
+      ) {
+        setBackupOpen(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setBackupOpen(false);
+    }
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [backupOpen]);
+
   const isToday = isTodayDateKey(selectedDate);
   const weekStart = getWeekStartMonday(selectedDate);
   const weekEnd = addDaysToDateKey(weekStart, 6);
@@ -304,6 +347,55 @@ export function PaperHeader({
               </span>
             )}
           </button>
+
+          <div ref={backupContainerRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setBackupOpen((prev) => !prev)}
+              aria-expanded={backupOpen}
+              aria-haspopup="dialog"
+              title={
+                backup.staleness.neverBackedUp
+                  ? "Never backed up — click to export local backup"
+                  : `Last backup: ${backup.staleness.label}`
+              }
+              className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors hover:opacity-90"
+              style={{
+                backgroundColor: backupOpen
+                  ? "var(--paper-bg)"
+                  : "var(--paper-elevated)",
+                borderColor: backupOpen
+                  ? "var(--ink-accent)"
+                  : "var(--paper-rule)",
+                color: "var(--ink-secondary)",
+              }}
+            >
+              <HardDrive className="h-3.5 w-3.5" />
+              <span>Backup</span>
+              {backup.staleness.isStale && (
+                <span
+                  aria-label="Backup recommended"
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: "var(--ink-red-deep)" }}
+                />
+              )}
+            </button>
+
+            <BackupPopover
+              open={backupOpen}
+              staleness={backup.staleness}
+              syncStatus={backup.syncStatus}
+              exporting={backup.exporting}
+              restoring={backup.restoring}
+              savedToast={backup.savedToast}
+              errorMessage={backup.errorMessage}
+              onExportLocal={backup.onExportLocal}
+              onStartRestore={async () => {
+                const picked = await backup.onStartRestore();
+                if (picked) setBackupOpen(false);
+              }}
+            />
+          </div>
 
           <button
             type="button"

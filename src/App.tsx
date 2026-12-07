@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { HabitAnalyticsView } from "./features/analytics/HabitAnalyticsView";
+import { RestoreConfirmModal } from "./features/backup/RestoreConfirmModal";
+import { useBackup } from "./features/backup/useBackup";
 import { CollectionsModal } from "./features/collections/CollectionsModal";
 import { useCollections } from "./features/collections/useCollections";
 import { DailyLogView } from "./features/daily-log/DailyLogView";
@@ -27,6 +29,7 @@ export function App() {
   const [collectionsModalOpen, setCollectionsModalOpen] = useState(false);
 
   const { theme, toggleTheme } = usePaperTheme();
+  const backup = useBackup();
   const {
     collections,
     activeCollections,
@@ -86,6 +89,18 @@ export function App() {
         }}
         onOpenCollections={() => setCollectionsModalOpen(true)}
         collectionCount={activeCollections.length}
+        backup={{
+          staleness: backup.staleness,
+          syncStatus: backup.syncStatus,
+          exporting: backup.exporting,
+          restoring: backup.restoring,
+          savedToast: backup.savedToast,
+          errorMessage: backup.errorMessage,
+          onExportLocal: () => {
+            void backup.exportLocalBackup();
+          },
+          onStartRestore: backup.startLocalRestore,
+        }}
       />
 
       {activeTab === "future" && (
@@ -136,6 +151,16 @@ export function App() {
         onAdd={addCollection}
         onUpdate={renameOrRecolorCollection}
         onDelete={deleteCollection}
+      />
+
+      <RestoreConfirmModal
+        filePath={backup.pendingRestorePath}
+        restoring={backup.restoring}
+        error={backup.restoreError}
+        onCancel={backup.cancelRestore}
+        onConfirm={() => {
+          void backup.confirmRestore();
+        }}
       />
     </div>
   );

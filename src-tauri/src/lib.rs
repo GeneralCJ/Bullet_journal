@@ -1,3 +1,5 @@
+mod backup;
+
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_sql::{Migration, MigrationKind};
 
@@ -66,6 +68,10 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            backup::export_database_snapshot,
+            backup::restore_database_snapshot,
+        ])
         .on_window_event(|window, event| {
             if window.label() == "widget" {
                 if let WindowEvent::CloseRequested { api, .. } = event {
