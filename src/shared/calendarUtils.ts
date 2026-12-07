@@ -205,6 +205,21 @@ export interface HeatmapRangeWindow {
 }
 
 /**
+ * Returns chronological YYYY-MM keys ending at anchorMonthKey for 1M (1), 6M (6), or 1Y (12).
+ */
+export function getHeatmapMonths(
+  anchorMonthKey: string,
+  range: HeatmapRange
+): string[] {
+  const count = range === "1M" ? 1 : range === "6M" ? 6 : 12;
+  const months: string[] = [];
+  for (let offset = -(count - 1); offset <= 0; offset++) {
+    months.push(addMonthsToMonthKey(anchorMonthKey, offset));
+  }
+  return months;
+}
+
+/**
  * Computes inclusive data window and Sun-aligned week grid bounds for 1M / 6M / 1Y heatmaps.
  */
 export function getHeatmapWindow(
@@ -229,16 +244,15 @@ export function getHeatmapWindow(
     };
   }
 
-  const weeks = range === "6M" ? 26 : 52;
-  const endDate = monthEnd;
-  const endDow = parseLocalDateKey(endDate).getDay();
-  const gridEndDate = addDaysToDateKey(endDate, 6 - endDow);
-  const gridStartDate = addDaysToDateKey(gridEndDate, -(weeks * 7 - 1));
+  const months = getHeatmapMonths(anchorMonthKey, range);
+  const firstMonthStart = `${months[0]}-01`;
+  const startDow = parseLocalDateKey(firstMonthStart).getDay();
+  const endDow = parseLocalDateKey(monthEnd).getDay();
 
   return {
-    startDate: gridStartDate,
-    endDate,
-    gridStartDate,
-    gridEndDate,
+    startDate: firstMonthStart,
+    endDate: monthEnd,
+    gridStartDate: addDaysToDateKey(firstMonthStart, -startDow),
+    gridEndDate: addDaysToDateKey(monthEnd, 6 - endDow),
   };
 }

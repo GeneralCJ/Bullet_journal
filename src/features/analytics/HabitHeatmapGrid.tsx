@@ -3,9 +3,15 @@ import type { DailyCellRecord, StackDaySummary } from "../../db/repositories/ana
 import type { Tracker } from "../../db/types";
 import {
   getAnalyticsDateBounds,
+  getAnalyticsMonthKeys,
   type AnalyticsRange,
 } from "../../shared/analyticsUtils";
-import { MONTH_SHORT_NAMES, WEEKDAY_SU_SA } from "../../shared/calendarUtils";
+import {
+  getFutureMiniCalendarRows,
+  MONTH_SHORT_NAMES,
+  parseMonthKey,
+  WEEKDAY_SU_SA,
+} from "../../shared/calendarUtils";
 import {
   addDaysToDateKey,
   formatDayHeader,
@@ -127,13 +133,25 @@ export function HabitHeatmapGrid({
     return items;
   }, [bounds, cellMap, stackMap, tracker.metric_type, tracker.target_value, tracker.unit]);
 
-  const weekColumns = useMemo(() => {
-    const cols: GridCell[][] = [];
-    for (let i = 0; i < gridCells.length; i += 7) {
-      cols.push(gridCells.slice(i, i + 7));
+  const cellsByDate = useMemo(() => {
+    const map = new Map<string, GridCell>();
+    for (const c of gridCells) {
+      map.set(c.dateKey, c);
     }
-    return cols;
+    return map;
   }, [gridCells]);
+
+  const monthBlocks = useMemo(() => {
+    const keys = getAnalyticsMonthKeys(anchorDate, range);
+    return keys.map((monthKey) => {
+      const { year, monthIndex0 } = parseMonthKey(monthKey);
+      return {
+        monthKey,
+        title: `${MONTH_SHORT_NAMES[monthIndex0] ?? ""} ${year}`,
+        rows: getFutureMiniCalendarRows(year, monthIndex0),
+      };
+    });
+  }, [anchorDate, range]);
 
   return (
     <div className="space-y-3">
@@ -184,39 +202,70 @@ export function HabitHeatmapGrid({
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto pb-1">
-          <div className="inline-flex gap-1.5">
+        <div
+          className={`grid gap-3 ${
+            range === "6M"
+              ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+              : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+          }`}
+        >
+          {monthBlocks.map((month) => (
             <div
-              className="grid grid-rows-7 gap-1 pt-4 pr-1 font-mono text-[10px]"
-              style={{ color: "var(--ink-muted)" }}
+              key={month.monthKey}
+              className="rounded-md border p-2.5"
+              style={{
+                backgroundColor: "var(--paper-surface)",
+                borderColor: "var(--paper-rule)",
+              }}
             >
-              <span />
-              <span>Mon</span>
-              <span />
-              <span>Wed</span>
-              <span />
-              <span>Fri</span>
-              <span />
-            </div>
+              <div
+                className="mb-1.5 flex items-baseline justify-between border-b pb-1"
+                style={{ borderColor: "var(--paper-rule)" }}
+              >
+                <span
+                  className="font-serif text-xs font-semibold"
+                  style={{ color: "var(--ink-primary)" }}
+                >
+                  {month.title}
+                </span>
+              </div>
 
-            <div className="flex gap-1">
-              {weekColumns.map((col, idx) => {
-                const firstOfMonth = col.find((c) => c.dayOfMonth === 1);
-                const monthLabel = firstOfMonth
-                  ? MONTH_SHORT_NAMES[
-                      parseLocalDateKey(firstOfMonth.dateKey).getMonth()
-                    ]
-                  : "";
-                return (
-                  <div key={idx} className="flex flex-col gap-1">
-                    <div
-                      className="h-3.5 font-mono text-[10px] leading-none"
-                      style={{ color: "var(--ink-muted)" }}
-                    >
-                      {monthLabel}
-                    </div>
-                    {col.map((cell) =>
-                      cell.inRange ? (
+              <div className="mb-1 grid grid-cols-7 gap-1 text-center font-mono text-[9px]">
+                {WEEKDAY_SU_SA.map((d) => (
+                  <span key={d} style={{ color: "var(--ink-muted)" }}>
+                    {d.slice(0, 1)}
+                  </span>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                {month.rows.map((row, rIdx) => (
+                  <div key={rIdx} className="grid grid-cols-7 gap-1">
+                    {row.cells.map((slot, cIdx) => {
+                      if (slot.day === null || !slot.dateKey) {
+                        return (
+                          <div
+                            key={`${month.monthKey}-empty-${rIdx}-${cIdx}`}
+                            className="h-5"
+                          />
+                        );
+                      }
+                      const cell = cellsByDate.get(slot.dateKey);
+                      if (!cell || !cell.inRange) {
+                        return (
+                          <div
+                            key={slot.dateKey}
+                            className="flex h-5 items-center justify-center rounded-[3px] border border-dashed font-mono text-[9px] opacity-35"
+                            style={{
+                              borderColor: "var(--paper-rule)",
+                              color: "var(--ink-muted)",
+                            }}
+                          >
+                            {slot.day}
+                          </div>
+                        );
+                      }
+                      return (
                         <button
                           key={cell.dateKey}
                           type="button"
@@ -224,21 +273,31 @@ export function HabitHeatmapGrid({
                           onMouseEnter={() => setHovered(cell)}
                           onMouseLeave={() => setHovered(null)}
                           onFocus={() => setHovered(cell)}
-                          className="h-3.5 w-3.5 rounded-[2px] border transition-transform hover:scale-125"
+                          className="relative flex h-5 items-center justify-center rounded-[3px] border font-mono text-[9px] transition-transform hover:scale-110"
                           style={{
                             backgroundColor: cell.bgColor,
                             borderColor: "var(--paper-rule)",
+                            color:
+                              cell.bgColor === "var(--ink-green-deep)"
+                                ? "#FAF7F2"
+                                : "var(--ink-primary)",
                           }}
-                        />
-                      ) : (
-                        <div key={cell.dateKey} className="h-3.5 w-3.5" />
-                      )
-                    )}
+                        >
+                          {slot.day}
+                          {cell.note.trim() && (
+                            <span
+                              className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full"
+                              style={{ backgroundColor: "var(--ink-accent)" }}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          </div>
+          ))}
         </div>
       )}
 

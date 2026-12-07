@@ -2,8 +2,11 @@ import { useMemo, useState } from "react";
 import type { DailyCompletionStat } from "../db/repositories/dayLogsRepo";
 import type { DayScoreResult, DayScoreValue } from "../db/types";
 import {
+  getFutureMiniCalendarRows,
+  getHeatmapMonths,
   getHeatmapWindow,
   MONTH_SHORT_NAMES,
+  parseMonthKey,
   WEEKDAY_SU_SA,
   type HeatmapRange,
 } from "./calendarUtils";
@@ -98,13 +101,25 @@ export function DayQualityHeatmap({
     return { green, red, neutral };
   }, [cells]);
 
-  const weekColumns = useMemo(() => {
-    const cols: HeatmapCellData[][] = [];
-    for (let i = 0; i < cells.length; i += 7) {
-      cols.push(cells.slice(i, i + 7));
+  const cellsByDate = useMemo(() => {
+    const map = new Map<string, HeatmapCellData>();
+    for (const c of cells) {
+      map.set(c.dateKey, c);
     }
-    return cols;
+    return map;
   }, [cells]);
+
+  const monthBlocks = useMemo(() => {
+    const keys = getHeatmapMonths(anchorMonthKey, range);
+    return keys.map((monthKey) => {
+      const { year, monthIndex0 } = parseMonthKey(monthKey);
+      return {
+        monthKey,
+        title: `${MONTH_SHORT_NAMES[monthIndex0] ?? ""} ${year}`,
+        rows: getFutureMiniCalendarRows(year, monthIndex0),
+      };
+    });
+  }, [anchorMonthKey, range]);
 
   return (
     <section
@@ -230,40 +245,64 @@ export function DayQualityHeatmap({
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto pb-1">
-          <div className="inline-flex gap-1.5">
+        <div
+          className={`grid gap-3 ${
+            range === "6M"
+              ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+              : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+          }`}
+        >
+          {monthBlocks.map((month) => (
             <div
-              className="grid grid-rows-7 gap-1 pt-4 pr-1 font-mono text-[10px]"
-              style={{ color: "var(--ink-muted)" }}
+              key={month.monthKey}
+              className="rounded-md border p-2.5"
+              style={{
+                backgroundColor: "var(--paper-surface)",
+                borderColor: "var(--paper-rule)",
+              }}
             >
-              <span />
-              <span>Mon</span>
-              <span />
-              <span>Wed</span>
-              <span />
-              <span>Fri</span>
-              <span />
-            </div>
+              <div
+                className="mb-1.5 flex items-baseline justify-between border-b pb-1"
+                style={{ borderColor: "var(--paper-rule)" }}
+              >
+                <span
+                  className="font-serif text-xs font-semibold"
+                  style={{ color: "var(--ink-primary)" }}
+                >
+                  {month.title}
+                </span>
+              </div>
 
-            <div className="flex gap-1">
-              {weekColumns.map((col, colIdx) => {
-                const firstInMonth = col.find((c) => c.dayOfMonth === 1);
-                const monthLabel = firstInMonth
-                  ? MONTH_SHORT_NAMES[
-                      parseLocalDateKey(firstInMonth.dateKey).getMonth()
-                    ]
-                  : "";
+              <div className="mb-1 grid grid-cols-7 gap-1 text-center font-mono text-[9px]">
+                {WEEKDAY_SU_SA.map((d) => (
+                  <span key={d} style={{ color: "var(--ink-muted)" }}>
+                    {d.slice(0, 1)}
+                  </span>
+                ))}
+              </div>
 
-                return (
-                  <div key={colIdx} className="flex flex-col gap-1">
-                    <div
-                      className="h-3.5 font-mono text-[10px] leading-none"
-                      style={{ color: "var(--ink-muted)" }}
-                    >
-                      {monthLabel}
-                    </div>
-                    {col.map((cell) =>
-                      cell.inRange ? (
+              <div className="space-y-1">
+                {month.rows.map((row, rIdx) => (
+                  <div key={rIdx} className="grid grid-cols-7 gap-1">
+                    {row.cells.map((slot, cIdx) => {
+                      if (slot.day === null || !slot.dateKey) {
+                        return (
+                          <div
+                            key={`${month.monthKey}-empty-${rIdx}-${cIdx}`}
+                            className="h-5"
+                          />
+                        );
+                      }
+                      const cell = cellsByDate.get(slot.dateKey);
+                      if (!cell) {
+                        return (
+                          <div
+                            key={slot.dateKey}
+                            className="h-5"
+                          />
+                        );
+                      }
+                      return (
                         <button
                           key={cell.dateKey}
                           type="button"
@@ -272,21 +311,25 @@ export function DayQualityHeatmap({
                           onMouseEnter={() => setHoveredCell(cell)}
                           onMouseLeave={() => setHoveredCell(null)}
                           onFocus={() => setHoveredCell(cell)}
-                          className="h-3.5 w-3.5 rounded-[2px] border transition-transform hover:scale-125"
+                          className="flex h-5 items-center justify-center rounded-[3px] border font-mono text-[9px] transition-transform hover:scale-110"
                           style={{
                             backgroundColor: SCORE_BG[cell.scoreResult.score],
                             borderColor: "var(--paper-rule)",
+                            color:
+                              Math.abs(cell.scoreResult.score) === 2
+                                ? "#FAF7F2"
+                                : "var(--ink-primary)",
                           }}
-                        />
-                      ) : (
-                        <div key={cell.dateKey} className="h-3.5 w-3.5" />
-                      )
-                    )}
+                        >
+                          {slot.day}
+                        </button>
+                      );
+                    })}
                   </div>
-                );
-              })}
+                ))}
+              </div>
             </div>
-          </div>
+          ))}
         </div>
       )}
 

@@ -4,6 +4,7 @@ import {
   computeStreaksFromActiveDates,
   formatRolloverAxisTick,
   getAnalyticsDateBounds,
+  getAnalyticsMonthKeys,
   isGoalMetForValue,
   normalizeRolloverMinutes,
 } from "./analyticsUtils";
@@ -48,6 +49,17 @@ describe("analyticsUtils", () => {
     const y1 = getAnalyticsDateBounds("1Y", "2026-12-07");
     expect(y1.endDate).toBe("2026-12-07");
     expect(y1.totalDays).toBeGreaterThanOrEqual(358);
+
+    expect(getAnalyticsMonthKeys("2026-12-07", "6M")).toEqual([
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+    ]);
+    expect(getAnalyticsMonthKeys("2026-12-07", "1Y")).toHaveLength(12);
+    expect(getAnalyticsMonthKeys("2026-12-07", "1Y")[0]).toBe("2026-01");
   });
 
   it("computes current and best streaks accurately", () => {

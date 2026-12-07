@@ -1,4 +1,5 @@
 import type { Tracker, TrackerConfig } from "../db/types";
+import { addMonthsToMonthKey } from "./calendarUtils";
 import { addDaysToDateKey, parseLocalDateKey } from "./dateUtils";
 import { formatMinutes } from "./timeParser";
 
@@ -39,6 +40,19 @@ export function getInclusiveDayCount(
   return Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1);
 }
 
+export function getAnalyticsMonthKeys(
+  anchorDate: string,
+  range: AnalyticsRange
+): string[] {
+  const anchorMonth = anchorDate.slice(0, 7);
+  const count = range === "1M" ? 1 : range === "6M" ? 6 : 12;
+  const keys: string[] = [];
+  for (let offset = -(count - 1); offset <= 0; offset++) {
+    keys.push(addMonthsToMonthKey(anchorMonth, offset));
+  }
+  return keys;
+}
+
 export function getAnalyticsDateBounds(
   range: AnalyticsRange,
   anchorDate: string
@@ -57,13 +71,16 @@ export function getAnalyticsDateBounds(
   const weeks = range === "6M" ? 26 : 52;
   const anchorDow = parseLocalDateKey(anchorDate).getDay();
   const currentWeekSunday = addDaysToDateKey(anchorDate, -anchorDow);
-  const gridStartDate = addDaysToDateKey(currentWeekSunday, -(weeks - 1) * 7);
-  const totalDays = getInclusiveDayCount(gridStartDate, anchorDate);
+  const rollingStart = addDaysToDateKey(currentWeekSunday, -(weeks - 1) * 7);
+  const months = getAnalyticsMonthKeys(anchorDate, range);
+  const firstMonthStart = `${months[0]}-01`;
+  const startDate = firstMonthStart < rollingStart ? firstMonthStart : rollingStart;
+  const totalDays = getInclusiveDayCount(startDate, anchorDate);
 
   return {
-    startDate: gridStartDate,
+    startDate,
     endDate: anchorDate,
-    gridStartDate,
+    gridStartDate: startDate,
     totalDays,
   };
 }

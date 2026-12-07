@@ -3,6 +3,7 @@ import {
   addMonthsToMonthKey,
   getDaysInMonthList,
   getFutureMiniCalendarRows,
+  getHeatmapMonths,
   getHeatmapWindow,
   getWeekDaysMonSun,
   getWeekStartMonday,
@@ -56,6 +57,19 @@ describe("calendarUtils", () => {
     expect(win1M.gridEndDate).toBe("2027-01-02"); // Saturday
 
     const win6M = getHeatmapWindow("2026-12", "6M");
+    expect(win6M.startDate).toBe("2026-07-01");
     expect(win6M.endDate).toBe("2026-12-31");
+
+    expect(getHeatmapMonths("2026-12", "1M")).toEqual(["2026-12"]);
+    expect(getHeatmapMonths("2026-12", "6M")).toEqual([
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+    ]);
+    expect(getHeatmapMonths("2026-12", "1Y")).toHaveLength(12);
+    expect(getHeatmapMonths("2026-12", "1Y")[0]).toBe("2026-01");
   });
 });
