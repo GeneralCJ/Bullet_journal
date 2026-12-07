@@ -19,9 +19,9 @@
   --ink-accent: #2b4c7e;
   --ink-accent-secondary: #5e584f;
 
-  --btn-primary-bg: #2b4c7e;
-  --btn-primary-fg: #fffdf9;
-  --btn-primary-border: #2b4c7e;
+  --btn-primary-bg: var(--paper-elevated);
+  --btn-primary-fg: var(--ink-accent);
+  --btn-primary-border: var(--ink-accent);
   --btn-secondary-bg: #fffdf9;
   --btn-secondary-fg: #5e584f;
   --btn-secondary-border: #e4dcce;
@@ -49,9 +49,9 @@
   --ink-accent: #7ba4d9;
   --ink-accent-secondary: #b6ada0;
 
-  --btn-primary-bg: #7ba4d9;
-  --btn-primary-fg: #191715;
-  --btn-primary-border: #7ba4d9;
+  --btn-primary-bg: var(--paper-elevated);
+  --btn-primary-fg: var(--ink-accent);
+  --btn-primary-border: var(--ink-accent);
   --btn-secondary-bg: #2b2723;
   --btn-secondary-fg: #b6ada0;
   --btn-secondary-border: #36312b;
@@ -67,7 +67,7 @@
 }
 
 /* Sanzo Wada Vol. 1 Colour Combinations */
-:root[data-palette="wada-263"] {
+:root:not([data-theme="dark"])[data-palette="wada-263"] {
   --paper-bg: #fbf6f0;
   --paper-surface: #f5ebe0;
   --paper-elevated: #fffdf9;
@@ -100,7 +100,7 @@
   --btn-secondary-border: #3d5259;
 }
 
-:root[data-palette="wada-348"] {
+:root:not([data-theme="dark"])[data-palette="wada-348"] {
   --paper-bg: #f8f8f1;
   --paper-surface: #eef0e0;
   --paper-elevated: #fdfdf9;
@@ -133,7 +133,7 @@
   --btn-secondary-border: #55354e;
 }
 
-:root[data-palette="wada-285"] {
+:root:not([data-theme="dark"])[data-palette="wada-285"] {
   --paper-bg: #fcf6f4;
   --paper-surface: #f5eae6;
   --paper-elevated: #fffcfb;
@@ -166,7 +166,7 @@
   --btn-secondary-border: #3d5a50;
 }
 
-:root[data-palette="wada-214"] {
+:root:not([data-theme="dark"])[data-palette="wada-214"] {
   --paper-bg: #f7f9fc;
   --paper-surface: #edf2f8;
   --paper-elevated: #fcfdff;
@@ -199,7 +199,7 @@
   --btn-secondary-border: #5c3a37;
 }
 
-:root[data-palette="wada-253"] {
+:root:not([data-theme="dark"])[data-palette="wada-253"] {
   --paper-bg: #fbf7fa;
   --paper-surface: #f4ecf2;
   --paper-elevated: #fffcfe;

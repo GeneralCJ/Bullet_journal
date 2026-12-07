@@ -535,11 +535,11 @@ export function TrackerSheetModal({
             />
             <button
               type="submit"
-              className="rounded border px-3 py-1 text-xs font-medium"
+              className="rounded border px-3 py-1 text-xs font-medium transition-opacity hover:opacity-90"
               style={{
-                backgroundColor: "var(--ink-accent)",
-                borderColor: "var(--ink-accent)",
-                color: "#FAF7F2",
+                backgroundColor: "var(--btn-primary-bg)",
+                borderColor: "var(--btn-primary-border)",
+                color: "var(--btn-primary-fg)",
               }}
             >
               Save Note

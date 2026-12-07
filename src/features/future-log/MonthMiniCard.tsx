@@ -131,12 +131,16 @@ export function MonthMiniCard({
                     style={{
                       backgroundColor:
                         cell.dateKey === todayKey
-                          ? "var(--ink-accent)"
+                          ? "var(--btn-primary-bg)"
                           : "transparent",
                       color:
                         cell.dateKey === todayKey
-                          ? "#FAF7F2"
+                          ? "var(--btn-primary-fg)"
                           : "var(--ink-primary)",
+                      boxShadow:
+                        cell.dateKey === todayKey
+                          ? "inset 0 0 0 1px var(--btn-primary-border)"
+                          : undefined,
                       fontWeight: cell.dateKey === todayKey ? 600 : 400,
                     }}
                   >

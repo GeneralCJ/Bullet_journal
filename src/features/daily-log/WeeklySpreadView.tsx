@@ -118,12 +118,14 @@ export function WeeklySpreadView({
                       className="flex h-6 w-6 items-center justify-center rounded-full border font-mono text-xs font-semibold"
                       style={{
                         borderColor: isToday
-                          ? "var(--ink-accent)"
+                          ? "var(--btn-primary-border)"
                           : "var(--paper-rule-strong)",
                         backgroundColor: isToday
-                          ? "var(--ink-accent)"
+                          ? "var(--btn-primary-bg)"
                           : "var(--paper-surface)",
-                        color: isToday ? "#FAF7F2" : "var(--ink-primary)",
+                        color: isToday
+                          ? "var(--btn-primary-fg)"
+                          : "var(--ink-primary)",
                       }}
                     >
                       {day.dayNumber}

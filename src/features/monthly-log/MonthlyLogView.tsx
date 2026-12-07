@@ -398,9 +398,9 @@ export function MonthlyLogView({
                     }}
                     className="flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-90"
                     style={{
-                      backgroundColor: "var(--paper-surface)",
-                      borderColor: "var(--ink-accent)",
-                      color: "var(--ink-accent)",
+                      backgroundColor: "var(--btn-secondary-bg)",
+                      borderColor: "var(--btn-secondary-border)",
+                      color: "var(--btn-secondary-fg)",
                     }}
                   >
                     <ArrowDownToLine className="h-3.5 w-3.5" />

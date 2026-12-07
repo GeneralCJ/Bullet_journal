@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDbSubscription } from "../db/events";
 import { getSetting, setSetting } from "../db/repositories/settingsRepo";
 import { normalizePaletteId, type WadaPaletteId } from "./wadaPalettes";
@@ -16,8 +16,22 @@ export function applyPaletteToRoot(
   }
 }
 
+export function createRequestSeqGuard() {
+  let seq = 0;
+  return {
+    next() {
+      seq += 1;
+      return seq;
+    },
+    isCurrent(token: number) {
+      return token === seq;
+    },
+  };
+}
+
 export function useColourPalette() {
   const [paletteId, setPaletteId] = useState<WadaPaletteId>("default");
+  const requestGuardRef = useRef(createRequestSeqGuard());
 
   const applyPalette = useCallback((next: WadaPaletteId) => {
     setPaletteId(next);
@@ -27,10 +41,13 @@ export function useColourPalette() {
   }, []);
 
   const loadPalette = useCallback(async () => {
+    const token = requestGuardRef.current.next();
     try {
       const saved = await getSetting(COLOUR_PALETTE_KEY);
+      if (!requestGuardRef.current.isCurrent(token)) return;
       applyPalette(normalizePaletteId(saved));
     } catch (error) {
+      if (!requestGuardRef.current.isCurrent(token)) return;
       console.error("Failed to load colour_palette setting:", error);
       applyPalette("default");
     }
@@ -46,6 +63,7 @@ export function useColourPalette() {
 
   const selectPalette = useCallback(
     async (next: WadaPaletteId) => {
+      requestGuardRef.current.next();
       const normalized = normalizePaletteId(next);
       applyPalette(normalized);
       try {

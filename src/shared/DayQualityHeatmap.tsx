@@ -169,10 +169,10 @@ export function DayQualityHeatmap({
                 className="rounded px-2.5 py-1 font-mono text-xs font-medium transition-colors"
                 style={{
                   backgroundColor:
-                    range === option ? "var(--paper-elevated)" : "transparent",
+                    range === option ? "var(--btn-primary-bg)" : "transparent",
                   color:
                     range === option
-                      ? "var(--ink-primary)"
+                      ? "var(--btn-primary-fg)"
                       : "var(--ink-muted)",
                 }}
               >

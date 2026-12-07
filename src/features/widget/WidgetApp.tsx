@@ -198,11 +198,11 @@ function CompactHabitRow({
                 setTimeDraft(formatMinutes(nowMins));
                 void onLogValue(tracker.id, nowMins);
               }}
-              className="flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[11px]"
+              className="flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[11px] hover:opacity-90"
               style={{
-                backgroundColor: "var(--paper-surface)",
-                borderColor: "var(--paper-rule-strong)",
-                color: "var(--ink-accent)",
+                backgroundColor: "var(--btn-secondary-bg)",
+                borderColor: "var(--btn-secondary-border)",
+                color: "var(--btn-secondary-fg)",
               }}
             >
               <Clock className="h-2.5 w-2.5" />
@@ -216,11 +216,11 @@ function CompactHabitRow({
             <button
               type="button"
               onClick={() => onLogValue(tracker.id, (currentVal ?? 0) + 30)}
-              className="rounded border px-1.5 py-0.5 font-mono text-[11px]"
+              className="rounded border px-1.5 py-0.5 font-mono text-[11px] hover:opacity-90"
               style={{
-                backgroundColor: "var(--paper-surface)",
-                borderColor: "var(--paper-rule-strong)",
-                color: "var(--ink-accent)",
+                backgroundColor: "var(--btn-secondary-bg)",
+                borderColor: "var(--btn-secondary-border)",
+                color: "var(--btn-secondary-fg)",
               }}
             >
               +30m
@@ -405,9 +405,9 @@ export function WidgetApp() {
             aria-label="Expand to full journal"
             className="flex h-6 w-6 items-center justify-center rounded border hover:opacity-80"
             style={{
-              backgroundColor: "var(--paper-elevated)",
-              borderColor: "var(--paper-rule)",
-              color: "var(--ink-secondary)",
+              backgroundColor: "var(--btn-secondary-bg)",
+              borderColor: "var(--btn-secondary-border)",
+              color: "var(--btn-secondary-fg)",
             }}
           >
             <Maximize2 className="h-3 w-3" />
@@ -422,9 +422,9 @@ export function WidgetApp() {
             aria-label="Hide widget"
             className="flex h-6 w-6 items-center justify-center rounded border hover:opacity-80"
             style={{
-              backgroundColor: "var(--paper-elevated)",
-              borderColor: "var(--paper-rule)",
-              color: "var(--ink-secondary)",
+              backgroundColor: "var(--btn-secondary-bg)",
+              borderColor: "var(--btn-secondary-border)",
+              color: "var(--btn-secondary-fg)",
             }}
           >
             <X className="h-3.5 w-3.5" />

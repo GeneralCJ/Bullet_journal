@@ -120,11 +120,11 @@ export function CollectionsModal({
             <button
               type="submit"
               disabled={!name.trim()}
-              className="flex items-center gap-1 rounded border px-3 py-1.5 text-xs font-medium disabled:opacity-40"
+              className="flex items-center gap-1 rounded border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{
-                backgroundColor: "var(--paper-surface)",
-                borderColor: "var(--paper-rule-strong)",
-                color: "var(--ink-primary)",
+                backgroundColor: "var(--btn-primary-bg)",
+                borderColor: "var(--btn-primary-border)",
+                color: "var(--btn-primary-fg)",
               }}
             >
               <Plus className="h-3.5 w-3.5" />
