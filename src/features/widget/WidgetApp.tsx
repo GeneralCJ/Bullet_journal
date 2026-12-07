@@ -51,10 +51,15 @@ function CompactHabitRow({
   const [timeDraft, setTimeDraft] = useState("");
   const [flashChip, setFlashChip] = useState<string | null>(null);
 
+  const savedNumber = currentVal !== null ? String(currentVal) : "";
+  const savedTime = currentVal !== null ? formatMinutes(currentVal) : "";
+  const numberDirty = numberDraft !== savedNumber;
+  const timeDirty = timeDraft !== savedTime;
+
   useEffect(() => {
-    setNumberDraft(currentVal !== null ? String(currentVal) : "");
-    setTimeDraft(currentVal !== null ? formatMinutes(currentVal) : "");
-  }, [currentVal, tracker.id]);
+    setNumberDraft(savedNumber);
+    setTimeDraft(savedTime);
+  }, [savedNumber, savedTime, tracker.id]);
 
   async function commitNumber() {
     const trimmed = numberDraft.trim();
@@ -65,6 +70,18 @@ function CompactHabitRow({
     const parsed = Number(trimmed);
     if (!Number.isNaN(parsed) && parsed !== currentVal) {
       await onLogValue(tracker.id, parsed);
+    }
+  }
+
+  async function commitTimeValue() {
+    const trimmed = timeDraft.trim();
+    if (!trimmed) {
+      if (currentVal !== null) await onLogValue(tracker.id, null);
+      return;
+    }
+    const mins = parseHHMMToMinutes(trimmed);
+    if (mins !== null && mins !== currentVal) {
+      await onLogValue(tracker.id, mins);
     }
   }
 
@@ -151,14 +168,26 @@ function CompactHabitRow({
                 handleEnterOnlyKeyDown(e, commitNumber);
               }}
               placeholder="—"
+              title={numberDirty ? "Unsaved · press Enter" : undefined}
               aria-label={`${tracker.name} value`}
               className="w-16 rounded border px-1.5 py-0.5 font-mono text-[11px] focus:outline-none"
               style={{
                 backgroundColor: "var(--paper-bg)",
-                borderColor: "var(--paper-rule-strong)",
+                borderColor: numberDirty
+                  ? "var(--ink-accent)"
+                  : "var(--paper-rule-strong)",
                 color: "var(--ink-primary)",
               }}
             />
+            {numberDirty && (
+              <span
+                className="font-mono text-[10px]"
+                style={{ color: "var(--ink-accent)" }}
+                title="Unsaved · press Enter"
+              >
+                ⏎
+              </span>
+            )}
             {tracker.unit && (
               <span
                 className="font-mono text-[10px]"
@@ -175,20 +204,30 @@ function CompactHabitRow({
             <input
               type="time"
               value={timeDraft}
-              onChange={(e) => {
-                setTimeDraft(e.target.value);
-                const mins = parseHHMMToMinutes(e.target.value);
-                if (mins !== null) void onLogValue(tracker.id, mins);
-                else if (!e.target.value) void onLogValue(tracker.id, null);
+              onChange={(e) => setTimeDraft(e.target.value)}
+              onKeyDown={(e) => {
+                handleEnterOnlyKeyDown(e, commitTimeValue);
               }}
+              title={timeDirty ? "Unsaved · press Enter" : undefined}
               aria-label={`${tracker.name} time`}
               className="rounded border px-1 py-0.5 font-mono text-[11px] focus:outline-none"
               style={{
                 backgroundColor: "var(--paper-bg)",
-                borderColor: "var(--paper-rule-strong)",
+                borderColor: timeDirty
+                  ? "var(--ink-accent)"
+                  : "var(--paper-rule-strong)",
                 color: "var(--ink-primary)",
               }}
             />
+            {timeDirty && (
+              <span
+                className="font-mono text-[10px]"
+                style={{ color: "var(--ink-accent)" }}
+                title="Unsaved · press Enter"
+              >
+                ⏎
+              </span>
+            )}
             <button
               type="button"
               onClick={() => {

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Collection } from "../../db/types";
 import {
   formatDayHeader,
@@ -56,6 +56,21 @@ export function DailyLogView({
     handleWndChange,
     saveWndNote,
   } = useDailyLog(selectedDate, collections);
+
+  const [visitedModes, setVisitedModes] = useState<{
+    today: boolean;
+    weekly: boolean;
+  }>(() => ({
+    today: dailyMode === "today",
+    weekly: dailyMode === "weekly",
+  }));
+
+  useEffect(() => {
+    setVisitedModes((prev) => {
+      if (prev[dailyMode]) return prev;
+      return { ...prev, [dailyMode]: true };
+    });
+  }, [dailyMode]);
 
   const timedEntries = useMemo(
     () => entries.filter((entry) => entry.start_time !== null),
@@ -120,16 +135,26 @@ export function DailyLogView({
         </div>
       </div>
 
-      {dailyMode === "weekly" ? (
-        <WeeklySpreadView
-          selectedDate={selectedDate}
-          onSelectDateAndSwitchToToday={(dateKey) => {
-            onSelectDate(dateKey);
-            onChangeDailyMode("today");
-          }}
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
+      {visitedModes.weekly && (
+        <div className={dailyMode === "weekly" ? "" : "hidden"}>
+          <WeeklySpreadView
+            selectedDate={selectedDate}
+            onSelectDateAndSwitchToToday={(dateKey) => {
+              onSelectDate(dateKey);
+              onChangeDailyMode("today");
+            }}
+          />
+        </div>
+      )}
+
+      {visitedModes.today && (
+        <div
+          className={
+            dailyMode === "today"
+              ? "grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]"
+              : "hidden"
+          }
+        >
           {/* Left Pane (60%): Daily Log, Carry-Forward, Timed Blocks & WND */}
           <section
             className="rounded-lg border p-6"

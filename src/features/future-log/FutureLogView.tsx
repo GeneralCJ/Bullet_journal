@@ -6,12 +6,14 @@ import { useFutureLog } from "./useFutureLog";
 
 interface FutureLogViewProps {
   year: number;
+  isActive?: boolean;
   onOpenMonth: (monthKey: string) => void;
   onOpenDate: (dateKey: string) => void;
 }
 
 export function FutureLogView({
   year,
+  isActive = true,
   onOpenMonth,
   onOpenDate,
 }: FutureLogViewProps) {
@@ -31,13 +33,13 @@ export function FutureLogView({
   const currentMonthCardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!loading && currentMonthKey.startsWith(`${year}-`)) {
+    if (isActive && !loading && currentMonthKey.startsWith(`${year}-`)) {
       currentMonthCardRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "center",
       });
     }
-  }, [loading, year, currentMonthKey]);
+  }, [isActive, loading, year, currentMonthKey]);
 
   return (
     <main className="paper-dots min-h-[calc(100vh-57px)] px-5 py-6">

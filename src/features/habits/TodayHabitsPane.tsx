@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   BarChart3,
@@ -87,26 +87,56 @@ function TrackerCard({
   const [noteDraft, setNoteDraft] = useState("");
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [editingEventTime, setEditingEventTime] = useState("");
+  const contextKeyRef = useRef(`${tracker.id}:${selectedDate}`);
+
+  const savedNumber =
+    log?.value !== null && log?.value !== undefined ? String(log.value) : "";
+  const savedTime =
+    log?.value !== null && log?.value !== undefined
+      ? formatMinutes(log.value)
+      : "";
+  const savedDuration =
+    log?.value !== null && log?.value !== undefined ? String(log.value) : "";
+  const savedNote = log?.note ?? "";
+
+  const numberDirty = numberDraft !== savedNumber;
+  const timeDirty = timeDraft !== savedTime;
+  const durationDirty = durationDraft !== savedDuration;
+  const noteDirty = noteDraft !== savedNote;
+
+  const numberDirtyRef = useRef(false);
+  const timeDirtyRef = useRef(false);
+  const durationDirtyRef = useRef(false);
+  const noteDirtyRef = useRef(false);
+  numberDirtyRef.current = numberDirty;
+  timeDirtyRef.current = timeDirty;
+  durationDirtyRef.current = durationDirty;
+  noteDirtyRef.current = noteDirty;
 
   useEffect(() => {
-    setNumberDraft(
-      log?.value !== null && log?.value !== undefined ? String(log.value) : ""
-    );
-    setTimeDraft(
-      log?.value !== null && log?.value !== undefined
-        ? formatMinutes(log.value)
-        : ""
-    );
-    setDurationDraft(
-      log?.value !== null && log?.value !== undefined ? String(log.value) : ""
-    );
-    setNoteDraft(log?.note ?? "");
-    if (log?.note?.trim()) {
-      setNoteOpen(true);
-    } else {
-      setNoteOpen(false);
+    const nextKey = `${tracker.id}:${selectedDate}`;
+    const contextChanged = contextKeyRef.current !== nextKey;
+    contextKeyRef.current = nextKey;
+
+    if (contextChanged || !numberDirtyRef.current) {
+      setNumberDraft(savedNumber);
     }
-  }, [log?.value, log?.note, selectedDate, tracker.id]);
+    if (contextChanged || !timeDirtyRef.current) {
+      setTimeDraft(savedTime);
+    }
+    if (contextChanged || !durationDirtyRef.current) {
+      setDurationDraft(savedDuration);
+    }
+  }, [savedNumber, savedTime, savedDuration, selectedDate, tracker.id]);
+
+  useEffect(() => {
+    const nextKey = `${tracker.id}:${selectedDate}`;
+    const isSameContext = contextKeyRef.current === nextKey;
+    if (!isSameContext || !noteDirtyRef.current) {
+      setNoteDraft(savedNote);
+      setNoteOpen(Boolean(savedNote.trim()));
+    }
+  }, [savedNote, selectedDate, tracker.id]);
 
   const currentVal = log?.value ?? null;
   const hasNote = Boolean(log?.note?.trim());
@@ -125,7 +155,7 @@ function TrackerCard({
     }
   }
 
-  async function commitTime() {
+  async function commitTimeValue() {
     const trimmed = timeDraft.trim();
     if (!trimmed) {
       if (currentVal !== null) {
@@ -383,7 +413,9 @@ function TrackerCard({
               className="w-24 rounded border px-2 py-1 font-mono text-sm focus:outline-none"
               style={{
                 backgroundColor: "var(--paper-bg)",
-                borderColor: "var(--paper-rule-strong)",
+                borderColor: numberDirty
+                  ? "var(--ink-accent)"
+                  : "var(--paper-rule-strong)",
                 color: "var(--ink-primary)",
               }}
             />
@@ -393,6 +425,14 @@ function TrackerCard({
                 style={{ color: "var(--ink-secondary)" }}
               >
                 {tracker.unit}
+              </span>
+            )}
+            {numberDirty && (
+              <span
+                className="font-mono text-[10px]"
+                style={{ color: "var(--ink-accent)" }}
+              >
+                Unsaved · press Enter
               </span>
             )}
           </div>
@@ -419,27 +459,21 @@ function TrackerCard({
 
       {tracker.metric_type === "time" && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <input
               type="time"
               value={timeDraft}
-              onChange={(e) => {
-                setTimeDraft(e.target.value);
-                const mins = parseHHMMToMinutes(e.target.value);
-                if (mins !== null) {
-                  void onLogValue(tracker.id, mins);
-                } else if (!e.target.value) {
-                  void onLogValue(tracker.id, null);
-                }
-              }}
-              onBlur={() => {
-                void commitTime();
+              onChange={(e) => setTimeDraft(e.target.value)}
+              onKeyDown={(e) => {
+                handleEnterOnlyKeyDown(e, commitTimeValue);
               }}
               aria-label={`${tracker.name} time`}
               className="rounded border px-2 py-1 font-mono text-xs focus:outline-none"
               style={{
                 backgroundColor: "var(--paper-bg)",
-                borderColor: "var(--paper-rule-strong)",
+                borderColor: timeDirty
+                  ? "var(--ink-accent)"
+                  : "var(--paper-rule-strong)",
                 color: "var(--ink-primary)",
               }}
             />
@@ -461,6 +495,14 @@ function TrackerCard({
               <Clock className="h-3 w-3" />
               Now
             </button>
+            {timeDirty && (
+              <span
+                className="font-mono text-[10px]"
+                style={{ color: "var(--ink-accent)" }}
+              >
+                Unsaved · press Enter
+              </span>
+            )}
           </div>
 
           {tracker.target_value !== null && (
@@ -520,7 +562,9 @@ function TrackerCard({
                 className="w-16 rounded border px-2 py-1 font-mono text-xs focus:outline-none"
                 style={{
                   backgroundColor: "var(--paper-bg)",
-                  borderColor: "var(--paper-rule)",
+                  borderColor: durationDirty
+                    ? "var(--ink-accent)"
+                    : "var(--paper-rule)",
                   color: "var(--ink-primary)",
                 }}
               />
@@ -530,6 +574,14 @@ function TrackerCard({
               >
                 min
               </span>
+              {durationDirty && (
+                <span
+                  className="font-mono text-[10px]"
+                  style={{ color: "var(--ink-accent)" }}
+                >
+                  Unsaved · press Enter
+                </span>
+              )}
             </div>
 
             <span
@@ -590,16 +642,17 @@ function TrackerCard({
                         autoFocus
                         value={editingEventTime}
                         onChange={(e) => setEditingEventTime(e.target.value)}
-                        onKeyDown={async (e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            await onEditStackEventTime(ev.id, editingEventTime);
-                            setEditingEventId(null);
-                            e.currentTarget.blur();
-                          } else if (e.key === "Escape") {
-                            setEditingEventId(null);
-                            e.currentTarget.blur();
-                          }
+                        onKeyDown={(e) => {
+                          handleEnterOnlyKeyDown(
+                            e,
+                            () => {
+                              void onEditStackEventTime(
+                                ev.id,
+                                editingEventTime
+                              ).then(() => setEditingEventId(null));
+                            },
+                            () => setEditingEventId(null)
+                          );
                         }}
                         className="bg-transparent font-mono text-[11px] focus:outline-none"
                       />
@@ -639,6 +692,22 @@ function TrackerCard({
       {/* Collapsible Per-Day Observation Note */}
       {noteOpen && (
         <div className="mt-2.5 border-t pt-2" style={{ borderColor: "var(--paper-rule)" }}>
+          <div className="mb-1 flex items-center justify-between">
+            <span
+              className="font-mono text-[10px] tracking-wide uppercase"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              Observation Note
+            </span>
+            {noteDirty && (
+              <span
+                className="font-mono text-[10px]"
+                style={{ color: "var(--ink-accent)" }}
+              >
+                Unsaved · press Enter
+              </span>
+            )}
+          </div>
           <AutoGrowTextarea
             rows={1}
             value={noteDraft}
@@ -649,10 +718,9 @@ function TrackerCard({
             className="w-full rounded border px-2.5 py-1 text-xs italic focus:outline-none"
             style={{
               backgroundColor: "var(--paper-bg)",
-              borderColor:
-                noteDraft !== (log?.note ?? "")
-                  ? "var(--ink-accent)"
-                  : "var(--paper-rule)",
+              borderColor: noteDirty
+                ? "var(--ink-accent)"
+                : "var(--paper-rule)",
               color: "var(--ink-secondary)",
             }}
           />

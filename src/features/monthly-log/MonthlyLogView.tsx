@@ -32,6 +32,7 @@ export function MonthlyLogView({
     setHeatmapRange,
     heatmapStats,
     drafts,
+    dirtyFields,
     saveState,
     loading,
     addDatedStripEvent,
@@ -303,13 +304,23 @@ export function MonthlyLogView({
               }}
             >
               <div>
-                <label
-                  htmlFor="monthly-focus"
-                  className="mb-1.5 block font-serif text-base font-medium"
-                  style={{ color: "var(--ink-primary)" }}
-                >
-                  Monthly Focus &amp; Deadlines
-                </label>
+                <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                  <label
+                    htmlFor="monthly-focus"
+                    className="font-serif text-base font-medium"
+                    style={{ color: "var(--ink-primary)" }}
+                  >
+                    Monthly Focus &amp; Deadlines
+                  </label>
+                  {dirtyFields.monthly_focus && (
+                    <span
+                      className="font-mono text-[10px]"
+                      style={{ color: "var(--ink-accent)" }}
+                    >
+                      Unsaved · press Enter
+                    </span>
+                  )}
+                </div>
                 <AutoGrowTextarea
                   id="monthly-focus"
                   rows={2}
@@ -322,7 +333,9 @@ export function MonthlyLogView({
                   className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
-                    borderColor: "var(--paper-rule)",
+                    borderColor: dirtyFields.monthly_focus
+                      ? "var(--ink-accent)"
+                      : "var(--paper-rule)",
                     color: "var(--ink-primary)",
                     ["--tw-ring-color" as string]: "var(--ink-accent)",
                   }}
@@ -330,13 +343,23 @@ export function MonthlyLogView({
               </div>
 
               <div>
-                <label
-                  htmlFor="problems-solutions"
-                  className="mb-1.5 block font-serif text-base font-medium"
-                  style={{ color: "var(--ink-primary)" }}
-                >
-                  Problems → Solution
-                </label>
+                <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                  <label
+                    htmlFor="problems-solutions"
+                    className="font-serif text-base font-medium"
+                    style={{ color: "var(--ink-primary)" }}
+                  >
+                    Problems → Solution
+                  </label>
+                  {dirtyFields.problems_solutions && (
+                    <span
+                      className="font-mono text-[10px]"
+                      style={{ color: "var(--ink-accent)" }}
+                    >
+                      Unsaved · press Enter
+                    </span>
+                  )}
+                </div>
                 <AutoGrowTextarea
                   id="problems-solutions"
                   rows={2}
@@ -349,7 +372,9 @@ export function MonthlyLogView({
                   className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
-                    borderColor: "var(--paper-rule)",
+                    borderColor: dirtyFields.problems_solutions
+                      ? "var(--ink-accent)"
+                      : "var(--paper-rule)",
                     color: "var(--ink-primary)",
                     ["--tw-ring-color" as string]: "var(--ink-accent)",
                   }}
@@ -357,13 +382,23 @@ export function MonthlyLogView({
               </div>
 
               <div>
-                <label
-                  htmlFor="recurring-reminders"
-                  className="mb-1.5 block font-serif text-base font-medium"
-                  style={{ color: "var(--ink-primary)" }}
-                >
-                  Recurring Reminders
-                </label>
+                <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                  <label
+                    htmlFor="recurring-reminders"
+                    className="font-serif text-base font-medium"
+                    style={{ color: "var(--ink-primary)" }}
+                  >
+                    Recurring Reminders
+                  </label>
+                  {dirtyFields.recurring_reminders && (
+                    <span
+                      className="font-mono text-[10px]"
+                      style={{ color: "var(--ink-accent)" }}
+                    >
+                      Unsaved · press Enter
+                    </span>
+                  )}
+                </div>
                 <AutoGrowTextarea
                   id="recurring-reminders"
                   rows={2}
@@ -376,7 +411,9 @@ export function MonthlyLogView({
                   className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
-                    borderColor: "var(--paper-rule)",
+                    borderColor: dirtyFields.recurring_reminders
+                      ? "var(--ink-accent)"
+                      : "var(--paper-rule)",
                     color: "var(--ink-primary)",
                     ["--tw-ring-color" as string]: "var(--ink-accent)",
                   }}

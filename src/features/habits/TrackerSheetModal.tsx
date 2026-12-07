@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
 import { useDbSubscription } from "../../db/events";
 import {
   getStackEventsForRange,
@@ -76,7 +77,13 @@ export function TrackerSheetModal({
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (activeTag === "TEXTAREA" || activeTag === "INPUT") {
+          return;
+        }
+        onClose();
+      }
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -196,14 +203,18 @@ export function TrackerSheetModal({
     }
   }
 
-  async function saveInspectedNote(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveNoteValue() {
     if (!selectedTracker || !inspectDateKey) return;
     await upsertTrackerLog(selectedTracker.id, inspectDateKey, {
       note: noteDraft,
     });
     await loadSheetData();
     setInspectDateKey(null);
+  }
+
+  async function saveInspectedNote(e: React.FormEvent) {
+    e.preventDefault();
+    await saveNoteValue();
   }
 
   return (
@@ -525,18 +536,30 @@ export function TrackerSheetModal({
                   .join(" · ") || "No stack logs"}
               </span>
             )}
-            <input
-              type="text"
+            <AutoGrowTextarea
+              rows={1}
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="Observation note for this day…"
+              onEnterSave={saveNoteValue}
+              placeholder="Observation note for this day… (Enter to save, Shift+Enter newline)"
               className="min-w-[200px] flex-1 rounded border px-2.5 py-1 text-xs italic focus:outline-none"
               style={{
                 backgroundColor: "var(--paper-elevated)",
-                borderColor: "var(--paper-rule)",
+                borderColor:
+                  noteDraft !== (logsByDate.get(inspectDateKey)?.note ?? "")
+                    ? "var(--ink-accent)"
+                    : "var(--paper-rule)",
                 color: "var(--ink-primary)",
               }}
             />
+            {noteDraft !== (logsByDate.get(inspectDateKey)?.note ?? "") && (
+              <span
+                className="font-mono text-[10px]"
+                style={{ color: "var(--ink-accent)" }}
+              >
+                Unsaved · press Enter
+              </span>
+            )}
             <button
               type="submit"
               className="rounded border px-3 py-1 text-xs font-medium transition-opacity hover:opacity-90"

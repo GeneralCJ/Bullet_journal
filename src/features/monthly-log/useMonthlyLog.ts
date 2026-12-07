@@ -21,12 +21,13 @@ import {
   getHeatmapWindow,
   type HeatmapRange,
 } from "../../shared/calendarUtils";
+import {
+  mergeMonthlyPlanningDrafts,
+  type MonthlyPlanningField,
+} from "../../shared/draftMerge";
 import { extractCollectionTag, parseRapidInput } from "../../shared/timeParser";
 
-type PlanningField =
-  | "monthly_focus"
-  | "problems_solutions"
-  | "recurring_reminders";
+type PlanningField = MonthlyPlanningField;
 
 export function useMonthlyLog(
   monthKey: string,
@@ -41,6 +42,11 @@ export function useMonthlyLog(
     monthly_focus: "",
     problems_solutions: "",
     recurring_reminders: "",
+  });
+  const [dirtyFields, setDirtyFields] = useState<Record<PlanningField, boolean>>({
+    monthly_focus: false,
+    problems_solutions: false,
+    recurring_reminders: false,
   });
   const [saveState, setSaveState] = useState<
     "idle" | "unsaved" | "saving" | "saved"
@@ -64,6 +70,7 @@ export function useMonthlyLog(
       await upsertMonthlyMeta(targetMonth, patch);
       if (activeMonthRef.current === targetMonth) {
         dirtyFieldsRef.current.delete(field);
+        setDirtyFields((prev) => ({ ...prev, [field]: false }));
         setSaveState(dirtyFieldsRef.current.size > 0 ? "unsaved" : "saved");
       }
     } catch (err) {
@@ -101,20 +108,9 @@ export function useMonthlyLog(
         );
         setHeatmapStats(loadedStats);
 
-        setDrafts((prev) => {
-          const next = { ...prev };
-          const fields: PlanningField[] = [
-            "monthly_focus",
-            "problems_solutions",
-            "recurring_reminders",
-          ];
-          for (const field of fields) {
-            if (!dirtyFieldsRef.current.has(field)) {
-              next[field] = loadedMeta?.[field] ?? "";
-            }
-          }
-          return next;
-        });
+        setDrafts((prev) =>
+          mergeMonthlyPlanningDrafts(prev, dirtyFieldsRef.current, loadedMeta)
+        );
       } catch (err) {
         console.error("Failed to load Monthly Log:", err);
       } finally {
@@ -128,8 +124,16 @@ export function useMonthlyLog(
 
   useEffect(() => {
     dirtyFieldsRef.current.clear();
-    setLoading(true);
+    setDirtyFields({
+      monthly_focus: false,
+      problems_solutions: false,
+      recurring_reminders: false,
+    });
     setSaveState("idle");
+  }, [monthKey]);
+
+  useEffect(() => {
+    setLoading(true);
     void loadMonthData(monthKey, heatmapRange);
   }, [monthKey, heatmapRange, loadMonthData]);
 
@@ -237,6 +241,7 @@ export function useMonthlyLog(
   const handleFieldChange = useCallback(
     (field: PlanningField, nextValue: string) => {
       dirtyFieldsRef.current.add(field);
+      setDirtyFields((prev) => ({ ...prev, [field]: true }));
       setDrafts((prev) => ({ ...prev, [field]: nextValue }));
       setSaveState("unsaved");
     },
@@ -251,6 +256,7 @@ export function useMonthlyLog(
     setHeatmapRange,
     heatmapStats,
     drafts,
+    dirtyFields,
     saveState,
     loading,
     addDatedStripEvent,

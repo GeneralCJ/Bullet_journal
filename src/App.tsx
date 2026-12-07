@@ -26,10 +26,23 @@ export function App() {
     Number(initialDate.slice(0, 4))
   );
   const [dailyMode, setDailyMode] = useState<"today" | "weekly">("weekly");
+  const [visitedTabs, setVisitedTabs] = useState<Set<NotebookTab>>(
+    () => new Set(["daily"])
+  );
   const [analyticsTrackerId, setAnalyticsTrackerId] = useState<string | null>(
     null
   );
   const [collectionsModalOpen, setCollectionsModalOpen] = useState(false);
+
+  const activateTab = (tab: NotebookTab) => {
+    setVisitedTabs((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
+    setActiveTab(tab);
+  };
 
   const { theme, toggleTheme } = usePaperTheme();
   const { showMotif, toggleMotif } = useEndpaperSetting();
@@ -47,7 +60,7 @@ export function App() {
   function openMonthInMonthlyLog(monthKey: string) {
     setSelectedMonthKey(monthKey);
     setSelectedYear(Number(monthKey.slice(0, 4)));
-    setActiveTab("monthly");
+    activateTab("monthly");
   }
 
   function openDateInDailyLog(dateKey: string) {
@@ -55,12 +68,12 @@ export function App() {
     setSelectedMonthKey(getMonthKeyFromDate(dateKey));
     setSelectedYear(Number(dateKey.slice(0, 4)));
     setDailyMode("today");
-    setActiveTab("daily");
+    activateTab("daily");
   }
 
   function openTrackerGraph(trackerId?: string) {
     if (trackerId) setAnalyticsTrackerId(trackerId);
-    setActiveTab("analytics");
+    activateTab("analytics");
   }
 
   return (
@@ -75,7 +88,7 @@ export function App() {
 
       <PaperHeader
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={activateTab}
         selectedYear={selectedYear}
         onSelectYear={setSelectedYear}
         selectedMonthKey={selectedMonthKey}
@@ -119,47 +132,56 @@ export function App() {
       />
 
       <div className="relative z-10">
-        {activeTab === "future" && (
-          <FutureLogView
-            year={selectedYear}
-            onOpenMonth={openMonthInMonthlyLog}
-            onOpenDate={openDateInDailyLog}
-          />
+        {visitedTabs.has("future") && (
+          <div className={activeTab === "future" ? "" : "hidden"}>
+            <FutureLogView
+              year={selectedYear}
+              isActive={activeTab === "future"}
+              onOpenMonth={openMonthInMonthlyLog}
+              onOpenDate={openDateInDailyLog}
+            />
+          </div>
         )}
 
-        {activeTab === "monthly" && (
-          <MonthlyLogView
-            monthKey={selectedMonthKey}
-            collections={collections}
-            collectionsById={collectionsById}
-            onOpenDate={openDateInDailyLog}
-          />
+        {visitedTabs.has("monthly") && (
+          <div className={activeTab === "monthly" ? "" : "hidden"}>
+            <MonthlyLogView
+              monthKey={selectedMonthKey}
+              collections={collections}
+              collectionsById={collectionsById}
+              onOpenDate={openDateInDailyLog}
+            />
+          </div>
         )}
 
-        {activeTab === "daily" && (
-          <DailyLogView
-            selectedDate={selectedDate}
-            dailyMode={dailyMode}
-            onChangeDailyMode={setDailyMode}
-            onSelectDate={(dk) => {
-              setSelectedDate(dk);
-              setSelectedMonthKey(getMonthKeyFromDate(dk));
-              setSelectedYear(Number(dk.slice(0, 4)));
-            }}
-            onOpenGraph={openTrackerGraph}
-            collections={collections}
-            collectionsById={collectionsById}
-            showMotif={showMotif}
-          />
+        {visitedTabs.has("daily") && (
+          <div className={activeTab === "daily" ? "" : "hidden"}>
+            <DailyLogView
+              selectedDate={selectedDate}
+              dailyMode={dailyMode}
+              onChangeDailyMode={setDailyMode}
+              onSelectDate={(dk) => {
+                setSelectedDate(dk);
+                setSelectedMonthKey(getMonthKeyFromDate(dk));
+                setSelectedYear(Number(dk.slice(0, 4)));
+              }}
+              onOpenGraph={openTrackerGraph}
+              collections={collections}
+              collectionsById={collectionsById}
+              showMotif={showMotif}
+            />
+          </div>
         )}
 
-        {activeTab === "analytics" && (
-          <HabitAnalyticsView
-            initialTrackerId={analyticsTrackerId}
-            anchorDate={selectedDate}
-            onSelectDate={openDateInDailyLog}
-            showMotif={showMotif}
-          />
+        {visitedTabs.has("analytics") && (
+          <div className={activeTab === "analytics" ? "" : "hidden"}>
+            <HabitAnalyticsView
+              initialTrackerId={analyticsTrackerId}
+              anchorDate={selectedDate}
+              onSelectDate={openDateInDailyLog}
+              showMotif={showMotif}
+            />
+          </div>
         )}
       </div>
 

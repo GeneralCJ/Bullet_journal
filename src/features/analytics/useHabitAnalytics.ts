@@ -156,12 +156,14 @@ export function useHabitAnalytics(
         setDayQualityStats(dayStats);
       } else {
         // boolean or count
+        const heatmapEndDate =
+          range === "1M" ? bounds.endDate : dayWin.endDate;
         const [kpiRes, cellsRes, monthlyRes, dayStats] = await Promise.all([
           kpiPromise,
           getDailyCellsForRange(
             activeTracker.id,
             bounds.startDate,
-            bounds.endDate
+            heatmapEndDate
           ),
           range === "1Y"
             ? getMonthlyAdherenceSummary(activeTracker, anchorDate)

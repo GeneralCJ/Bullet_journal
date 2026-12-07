@@ -8,6 +8,7 @@ import {
 } from "../../shared/analyticsUtils";
 import {
   getFutureMiniCalendarRows,
+  getHeatmapWindow,
   MONTH_SHORT_NAMES,
   parseMonthKey,
   WEEKDAY_SU_SA,
@@ -50,6 +51,14 @@ export function HabitHeatmapGrid({
     [range, anchorDate]
   );
 
+  const heatmapEndDate = useMemo(
+    () =>
+      range === "1M"
+        ? bounds.endDate
+        : getHeatmapWindow(anchorDate.slice(0, 7), range).endDate,
+    [anchorDate, bounds.endDate, range]
+  );
+
   const cellMap = useMemo(() => {
     const map = new Map<string, DailyCellRecord>();
     for (const c of dailyCells) map.set(c.logDate, c);
@@ -66,8 +75,8 @@ export function HabitHeatmapGrid({
     const items: GridCell[] = [];
     let cursor = bounds.gridStartDate;
 
-    for (let i = 0; i < 380; i++) {
-      const inRange = cursor >= bounds.startDate && cursor <= bounds.endDate;
+    for (let i = 0; i < 420; i++) {
+      const inRange = cursor >= bounds.startDate && cursor <= heatmapEndDate;
       const d = parseLocalDateKey(cursor);
       let bgColor = "var(--ink-neutral)";
       let label = "No log";
@@ -112,14 +121,14 @@ export function HabitHeatmapGrid({
         note,
       });
 
-      if (cursor === bounds.endDate) break;
+      if (cursor === heatmapEndDate) break;
       cursor = addDaysToDateKey(cursor, 1);
     }
 
     // Pad trailing days in final week column to Saturday
-    const lastDow = parseLocalDateKey(bounds.endDate).getDay();
+    const lastDow = parseLocalDateKey(heatmapEndDate).getDay();
     for (let extra = 1; extra <= 6 - lastDow; extra++) {
-      const padKey = addDaysToDateKey(bounds.endDate, extra);
+      const padKey = addDaysToDateKey(heatmapEndDate, extra);
       items.push({
         dateKey: padKey,
         dayOfMonth: parseLocalDateKey(padKey).getDate(),
@@ -131,7 +140,7 @@ export function HabitHeatmapGrid({
     }
 
     return items;
-  }, [bounds, cellMap, stackMap, tracker.metric_type, tracker.target_value, tracker.unit]);
+  }, [bounds.gridStartDate, bounds.startDate, heatmapEndDate, cellMap, stackMap, tracker.metric_type, tracker.target_value, tracker.unit]);
 
   const cellsByDate = useMemo(() => {
     const map = new Map<string, GridCell>();

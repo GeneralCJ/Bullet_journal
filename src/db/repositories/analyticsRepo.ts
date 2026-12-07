@@ -8,7 +8,11 @@ import {
   normalizeRolloverMinutes,
   type AnalyticsRange,
 } from "../../shared/analyticsUtils";
-import { getDaysInMonthCount, parseMonthKey } from "../../shared/calendarUtils";
+import {
+  getDaysInMonthCount,
+  getHeatmapWindow,
+  parseMonthKey,
+} from "../../shared/calendarUtils";
 import { addDaysToDateKey } from "../../shared/dateUtils";
 import { formatMinutes } from "../../shared/timeParser";
 import { formatDuration, parseTrackerConfig } from "../../shared/trackerUtils";
@@ -394,6 +398,10 @@ export async function getStackAnalytics(
   const stackItems = config.stackItems ?? [];
   const bounds = getAnalyticsDateBounds(range, anchorDate);
   const totalDays = getInclusiveDayCount(bounds.startDate, bounds.endDate);
+  const heatmapEndDate =
+    range === "1M"
+      ? bounds.endDate
+      : getHeatmapWindow(anchorDate.slice(0, 7), range).endDate;
 
   const [itemRows, dayRows, noteRows] = await Promise.all([
     db.select<
@@ -429,7 +437,7 @@ export async function getStackAnalytics(
          AND log_date <= $3
          AND deleted_at IS NULL
        ORDER BY log_date ASC, logged_at ASC`,
-      [tracker.id, bounds.startDate, bounds.endDate]
+      [tracker.id, bounds.startDate, heatmapEndDate]
     ),
     db.select<Array<{ log_date: string; note: string }>>(
       `SELECT log_date, note
@@ -438,7 +446,7 @@ export async function getStackAnalytics(
          AND log_date >= $2
          AND log_date <= $3
          AND deleted_at IS NULL`,
-      [tracker.id, bounds.startDate, bounds.endDate]
+      [tracker.id, bounds.startDate, heatmapEndDate]
     ),
   ]);
 

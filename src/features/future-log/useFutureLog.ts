@@ -11,6 +11,7 @@ import {
   upsertMonthlyMeta,
 } from "../../db/repositories/monthlyMetaRepo";
 import type { Entry, MonthlyMeta } from "../../db/types";
+import { mergeFutureThemeDrafts } from "../../shared/draftMerge";
 import { parseRapidInput } from "../../shared/timeParser";
 
 export function useFutureLog(year: number) {
@@ -52,17 +53,9 @@ export function useFutureLog(year: number) {
       setEntries(loadedEntries);
       setMetaList(loadedMeta);
 
-      setThemeDrafts((prev) => {
-        const next: Record<string, string> = {};
-        for (const m of loadedMeta) {
-          if (dirtyMonthsRef.current.has(m.month_key)) {
-            next[m.month_key] = prev[m.month_key] ?? m.future_theme;
-          } else {
-            next[m.month_key] = m.future_theme;
-          }
-        }
-        return next;
-      });
+      setThemeDrafts((prev) =>
+        mergeFutureThemeDrafts(prev, dirtyMonthsRef.current, loadedMeta)
+      );
     } catch (err) {
       console.error("Failed to load Future Log:", err);
     } finally {
