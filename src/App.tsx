@@ -11,6 +11,7 @@ import { getMonthKeyFromDate } from "./shared/calendarUtils";
 import { getTodayDateKey } from "./shared/dateUtils";
 import { PaperHeader, type NotebookTab } from "./shared/PaperHeader";
 import { EndpaperBackdrop } from "./shared/EndpaperMotif";
+import { useColourPalette } from "./shared/useColourPalette";
 import { useEndpaperSetting } from "./shared/useEndpaperSetting";
 import { usePaperTheme } from "./shared/usePaperTheme";
 
@@ -32,6 +33,7 @@ export function App() {
 
   const { theme, toggleTheme } = usePaperTheme();
   const { showMotif, toggleMotif } = useEndpaperSetting();
+  useColourPalette();
   const backup = useBackup();
   const {
     collections,

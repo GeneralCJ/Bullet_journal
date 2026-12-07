@@ -19,6 +19,7 @@ import {
   parseHHMMToMinutes,
   parseTrackerConfig,
 } from "../../shared/trackerUtils";
+import { useColourPalette } from "../../shared/useColourPalette";
 import { usePaperTheme } from "../../shared/usePaperTheme";
 import { useWidget } from "./useWidget";
 
@@ -285,6 +286,7 @@ function CompactHabitRow({
 
 export function WidgetApp() {
   usePaperTheme();
+  useColourPalette();
   const {
     todayDate,
     entries,
