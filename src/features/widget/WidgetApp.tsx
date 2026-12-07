@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { DayScoreValue, Tracker, TrackerLog, TrackerStackEvent } from "../../db/types";
+import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
 import { formatCompactDayHeader } from "../../shared/dateUtils";
 import { formatMinutes, formatTimeRange } from "../../shared/timeParser";
 import {
@@ -22,7 +23,21 @@ import {
 import { handleEnterOnlyKeyDown } from "../../shared/enterSave";
 import { useColourPalette } from "../../shared/useColourPalette";
 import { usePaperTheme } from "../../shared/usePaperTheme";
+import type { WidgetDockPosition } from "../../shared/widgetPlacement";
 import { useWidget } from "./useWidget";
+
+const WIDGET_SNAP_OPTIONS: Array<{
+  id: WidgetDockPosition;
+  label: string;
+  title: string;
+}> = [
+  { id: "left", label: "Left", title: "Pin docked to Left edge" },
+  { id: "top-left", label: "TL", title: "Pin to Top-Left corner" },
+  { id: "top-right", label: "TR", title: "Pin to Top-Right corner" },
+  { id: "bottom-left", label: "BL", title: "Pin to Bottom-Left corner" },
+  { id: "bottom-right", label: "BR", title: "Pin to Bottom-Right corner" },
+  { id: "right", label: "Right", title: "Pin docked to Right edge" },
+];
 
 const SCORE_DOT_COLORS: Record<DayScoreValue, string> = {
   [-2]: "var(--ink-red-deep)",
@@ -328,15 +343,21 @@ export function WidgetApp() {
     todayDate,
     entries,
     dayScore,
+    wndDraft,
+    wndSaveState,
     pinnedTrackers,
     logsByTrackerId,
     stackEventsByTrackerId,
     alwaysOnTop,
+    dockPosition,
     loading,
     quickAddEntry,
     toggleEntryStatus,
     logHabitValue,
     logStackChip,
+    handleWndChange,
+    saveWndNote,
+    snapToDock,
     togglePin,
     expandToMain,
     hideWidget,
@@ -469,6 +490,55 @@ export function WidgetApp() {
         </div>
       </header>
 
+      {/* 1-Click Dock / Position Snap Strip */}
+      <div
+        className="flex shrink-0 items-center justify-between gap-1 border-b px-3 py-1.5"
+        style={{
+          backgroundColor: "var(--paper-bg)",
+          borderColor: "var(--paper-rule)",
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-1">
+          {WIDGET_SNAP_OPTIONS.map((opt) => {
+            const active = dockPosition === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                title={opt.title}
+                onClick={() => {
+                  void snapToDock(opt.id);
+                }}
+                className="rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: active
+                    ? "var(--btn-primary-bg)"
+                    : "var(--paper-elevated)",
+                  borderColor: active
+                    ? "var(--btn-primary-border)"
+                    : "var(--paper-rule)",
+                  color: active
+                    ? "var(--btn-primary-fg)"
+                    : "var(--ink-secondary)",
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {dockPosition === "custom" && (
+          <span
+            className="font-mono text-[9px] uppercase"
+            style={{ color: "var(--ink-muted)" }}
+            title="Custom dragged position remembered"
+          >
+            Free
+          </span>
+        )}
+      </div>
+
       {/* Quick-Add Input */}
       <form
         onSubmit={handleQuickAdd}
@@ -599,6 +669,53 @@ export function WidgetApp() {
               })}
             </ul>
           )}
+        </section>
+
+        {/* Interactive Why Not Done Today (WNDT) */}
+        <section>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h2
+              className="text-[10px] font-semibold tracking-wider uppercase"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              WNDT · Why Not Done Today
+            </h2>
+            {wndSaveState !== "idle" && (
+              <span
+                className="font-mono text-[10px]"
+                style={{
+                  color:
+                    wndSaveState === "unsaved"
+                      ? "var(--ink-accent)"
+                      : "var(--ink-muted)",
+                }}
+              >
+                {wndSaveState === "unsaved"
+                  ? "Unsaved · press Enter"
+                  : wndSaveState === "saving"
+                    ? "Saving…"
+                    : "Saved"}
+              </span>
+            )}
+          </div>
+          <AutoGrowTextarea
+            rows={2}
+            value={wndDraft}
+            onChange={(e) => handleWndChange(e.target.value)}
+            onEnterSave={saveWndNote}
+            placeholder="Why not done today… (Enter to save, Shift+Enter newline)"
+            aria-label="Widget Why Not Done Today reflection"
+            className="w-full rounded border px-2 py-1.5 text-xs leading-relaxed focus:ring-1 focus:outline-none"
+            style={{
+              backgroundColor: "var(--paper-bg)",
+              borderColor:
+                wndSaveState === "unsaved"
+                  ? "var(--ink-accent)"
+                  : "var(--paper-rule)",
+              color: "var(--ink-primary)",
+              ["--tw-ring-color" as string]: "var(--ink-accent)",
+            }}
+          />
         </section>
 
         <section>

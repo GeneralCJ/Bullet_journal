@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useDbSubscription } from "../../db/events";
 import { getCollections } from "../../db/repositories/collectionsRepo";
-import { getDayLog } from "../../db/repositories/dayLogsRepo";
+import { getDayLog, upsertWndNote } from "../../db/repositories/dayLogsRepo";
 import {
   createEntry,
   getEntriesByScopeAndDate,
@@ -30,28 +30,50 @@ import { getTodayDateKey } from "../../shared/dateUtils";
 import { calculateDayScore } from "../../shared/dayScore";
 import { extractCollectionTag, parseRapidInput } from "../../shared/timeParser";
 import { getCurrentMinutesFromMidnight } from "../../shared/trackerUtils";
+import {
+  normalizeDockPosition,
+  parseSavedCustomPos,
+  type WidgetDockPosition,
+} from "../../shared/widgetPlacement";
+import {
+  applyWidgetDockPosition,
+  WIDGET_CUSTOM_POS_KEY,
+  WIDGET_DOCK_KEY,
+  WIDGET_PIN_KEY,
+} from "../../shared/widgetWindowActions";
 
-const WIDGET_PIN_KEY = "widget_always_on_top";
+export type WidgetWndSaveState = "idle" | "unsaved" | "saving" | "saved";
 
 export function useWidget() {
   const [todayDate, setTodayDate] = useState<string>(() => getTodayDateKey());
   const [entries, setEntries] = useState<Entry[]>([]);
   const [dayLog, setDayLog] = useState<DayLog | null>(null);
+  const [wndDraft, setWndDraft] = useState("");
+  const [wndSaveState, setWndSaveState] = useState<WidgetWndSaveState>("idle");
   const [pinnedTrackers, setPinnedTrackers] = useState<Tracker[]>([]);
   const [trackerLogs, setTrackerLogs] = useState<TrackerLog[]>([]);
   const [stackEvents, setStackEvents] = useState<TrackerStackEvent[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [alwaysOnTop, setAlwaysOnTop] = useState<boolean>(true);
+  const [dockPosition, setDockPosition] = useState<WidgetDockPosition>("left");
   const [loading, setLoading] = useState(true);
 
   const activeDateRef = useRef(todayDate);
   activeDateRef.current = todayDate;
+  const wndDirtyRef = useRef(false);
+  const wndDraftRef = useRef(wndDraft);
+  wndDraftRef.current = wndDraft;
+  const suppressMoveSaveUntilRef = useRef(0);
 
   const loadPinState = useCallback(async () => {
     try {
-      const saved = await getSetting(WIDGET_PIN_KEY);
-      const pinned = saved === null ? true : saved === "true";
+      const [savedPin, savedDock] = await Promise.all([
+        getSetting(WIDGET_PIN_KEY),
+        getSetting(WIDGET_DOCK_KEY),
+      ]);
+      const pinned = savedPin === null ? true : savedPin === "true";
       setAlwaysOnTop(pinned);
+      setDockPosition(normalizeDockPosition(savedDock));
       await getCurrentWindow().setAlwaysOnTop(pinned);
     } catch (err) {
       console.error("Failed to sync widget always-on-top state:", err);
@@ -80,6 +102,10 @@ export function useWidget() {
 
       setEntries(loadedEntries);
       setDayLog(loadedDayLog);
+      if (!wndDirtyRef.current) {
+        setWndDraft(loadedDayLog?.wnd_note ?? "");
+        setWndSaveState("idle");
+      }
       setPinnedTrackers(loadedTrackers.filter((t) => t.show_in_widget === 1));
       setTrackerLogs(loadedTrackerLogs);
       setStackEvents(loadedStackEvents);
@@ -94,9 +120,80 @@ export function useWidget() {
   }, []);
 
   useEffect(() => {
+    wndDirtyRef.current = false;
+    setWndSaveState("idle");
     void loadPinState();
     void loadWidgetData(todayDate);
   }, [todayDate, loadPinState, loadWidgetData]);
+
+  useEffect(() => {
+    let active = true;
+    async function initDockPlacement() {
+      try {
+        const [dockRaw, customRaw] = await Promise.all([
+          getSetting(WIDGET_DOCK_KEY),
+          getSetting(WIDGET_CUSTOM_POS_KEY),
+        ]);
+        if (!active) return;
+        const dock = normalizeDockPosition(dockRaw);
+        const customPos = parseSavedCustomPos(customRaw);
+        setDockPosition(dock);
+        suppressMoveSaveUntilRef.current = Date.now() + 700;
+        await applyWidgetDockPosition(getCurrentWindow(), dock, customPos);
+      } catch (err) {
+        console.error("Failed to initialize widget placement:", err);
+      }
+    }
+    void initDockPlacement();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let unlisten: (() => void) | null = null;
+    let disposed = false;
+
+    async function listenMove() {
+      try {
+        const win = getCurrentWindow();
+        const stop = await win.onMoved(({ payload }) => {
+          if (Date.now() < suppressMoveSaveUntilRef.current) return;
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(async () => {
+            try {
+              const scale = await win.scaleFactor();
+              const logicalX = Math.round(payload.x / (scale > 0 ? scale : 1));
+              const logicalY = Math.round(payload.y / (scale > 0 ? scale : 1));
+              setDockPosition("custom");
+              await setSetting(
+                WIDGET_CUSTOM_POS_KEY,
+                JSON.stringify({ x: logicalX, y: logicalY })
+              );
+              await setSetting(WIDGET_DOCK_KEY, "custom");
+            } catch (err) {
+              console.error("Failed to persist dragged widget position:", err);
+            }
+          }, 400);
+        });
+        if (disposed) {
+          stop();
+        } else {
+          unlisten = stop;
+        }
+      } catch (err) {
+        console.error("Failed to attach widget move listener:", err);
+      }
+    }
+
+    void listenMove();
+    return () => {
+      disposed = true;
+      if (timer) clearTimeout(timer);
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     function handleWindowFocus() {
@@ -218,6 +315,50 @@ export function useWidget() {
     }
   }, [alwaysOnTop]);
 
+  const snapToDock = useCallback(async (dock: WidgetDockPosition) => {
+    setDockPosition(dock);
+    try {
+      suppressMoveSaveUntilRef.current = Date.now() + 700;
+      const win = getCurrentWindow();
+      await applyWidgetDockPosition(win, dock, null);
+      await win.setAlwaysOnTop(true);
+      setAlwaysOnTop(true);
+      await Promise.all([
+        setSetting(WIDGET_DOCK_KEY, dock),
+        setSetting(WIDGET_PIN_KEY, "true"),
+      ]);
+    } catch (err) {
+      console.error("Failed to snap widget dock position:", err);
+    }
+  }, []);
+
+  const handleWndChange = useCallback((nextNote: string) => {
+    setWndDraft(nextNote);
+    wndDirtyRef.current = true;
+    setWndSaveState("unsaved");
+  }, []);
+
+  const saveWndNote = useCallback(async () => {
+    const targetDate = activeDateRef.current;
+    const valueToSave = wndDraftRef.current;
+    setWndSaveState("saving");
+    try {
+      const saved = await upsertWndNote(targetDate, valueToSave);
+      if (activeDateRef.current === targetDate) {
+        if (wndDraftRef.current === valueToSave) {
+          wndDirtyRef.current = false;
+          setWndSaveState("saved");
+        }
+        setDayLog(saved);
+      }
+    } catch (err) {
+      console.error("Failed to save WNDT from widget:", err);
+      if (activeDateRef.current === targetDate) {
+        setWndSaveState("unsaved");
+      }
+    }
+  }, []);
+
   const expandToMain = useCallback(async () => {
     try {
       const mainWindow = await WebviewWindow.getByLabel("main");
@@ -243,15 +384,21 @@ export function useWidget() {
     todayDate,
     entries,
     dayScore,
+    wndDraft,
+    wndSaveState,
     pinnedTrackers,
     logsByTrackerId,
     stackEventsByTrackerId,
     alwaysOnTop,
+    dockPosition,
     loading,
     quickAddEntry,
     toggleEntryStatus,
     logHabitValue,
     logStackChip,
+    handleWndChange,
+    saveWndNote,
+    snapToDock,
     togglePin,
     expandToMain,
     hideWidget,
