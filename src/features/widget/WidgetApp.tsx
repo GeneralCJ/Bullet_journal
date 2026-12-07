@@ -1,0 +1,596 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Check,
+  Clock,
+  CornerDownLeft,
+  Maximize2,
+  Minus,
+  Pin,
+  PinOff,
+  Plus,
+  X,
+} from "lucide-react";
+import type { DayScoreValue, Tracker, TrackerLog, TrackerStackEvent } from "../../db/types";
+import { formatCompactDayHeader } from "../../shared/dateUtils";
+import { formatMinutes, formatTimeRange } from "../../shared/timeParser";
+import {
+  formatDuration,
+  getCurrentMinutesFromMidnight,
+  parseHHMMToMinutes,
+  parseTrackerConfig,
+} from "../../shared/trackerUtils";
+import { usePaperTheme } from "../../shared/usePaperTheme";
+import { useWidget } from "./useWidget";
+
+const SCORE_DOT_COLORS: Record<DayScoreValue, string> = {
+  [-2]: "var(--ink-red-deep)",
+  [-1]: "var(--ink-red-soft)",
+  [0]: "var(--ink-neutral)",
+  [1]: "var(--ink-green-soft)",
+  [2]: "var(--ink-green-deep)",
+};
+
+function CompactHabitRow({
+  tracker,
+  log,
+  stackEvents,
+  onLogValue,
+  onLogStackChip,
+}: {
+  tracker: Tracker;
+  log: TrackerLog | undefined;
+  stackEvents: TrackerStackEvent[];
+  onLogValue: (trackerId: string, value: number | null) => Promise<void>;
+  onLogStackChip: (trackerId: string, itemKey: string) => Promise<number>;
+}) {
+  const config = parseTrackerConfig(tracker.config_json);
+  const currentVal = log?.value ?? null;
+  const [numberDraft, setNumberDraft] = useState("");
+  const [timeDraft, setTimeDraft] = useState("");
+  const [flashChip, setFlashChip] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNumberDraft(currentVal !== null ? String(currentVal) : "");
+    setTimeDraft(currentVal !== null ? formatMinutes(currentVal) : "");
+  }, [currentVal, tracker.id]);
+
+  async function commitNumber() {
+    const trimmed = numberDraft.trim();
+    if (!trimmed) {
+      if (currentVal !== null) await onLogValue(tracker.id, null);
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isNaN(parsed) && parsed !== currentVal) {
+      await onLogValue(tracker.id, parsed);
+    }
+  }
+
+  return (
+    <div className="paper-row py-1.5 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="truncate font-medium"
+          style={{ color: "var(--ink-primary)" }}
+        >
+          {tracker.name}
+        </span>
+
+        {tracker.metric_type === "boolean" && (
+          <button
+            type="button"
+            onClick={() =>
+              onLogValue(tracker.id, currentVal && currentVal >= 1 ? null : 1)
+            }
+            className="flex h-6 items-center gap-1 rounded border px-2 font-mono text-[11px]"
+            style={{
+              backgroundColor:
+                currentVal && currentVal >= 1
+                  ? "var(--ink-green-deep)"
+                  : "var(--paper-surface)",
+              borderColor:
+                currentVal && currentVal >= 1
+                  ? "var(--ink-green-deep)"
+                  : "var(--paper-rule-strong)",
+              color:
+                currentVal && currentVal >= 1 ? "#FAF7F2" : "var(--ink-primary)",
+            }}
+          >
+            <Check className="h-3 w-3" />
+            <span>{currentVal && currentVal >= 1 ? "Done" : "Log"}</span>
+          </button>
+        )}
+
+        {tracker.metric_type === "count" && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={`Decrement ${tracker.name}`}
+              onClick={() =>
+                onLogValue(tracker.id, Math.max(0, (currentVal ?? 0) - 1))
+              }
+              className="flex h-6 w-6 items-center justify-center rounded border"
+              style={{
+                backgroundColor: "var(--paper-surface)",
+                borderColor: "var(--paper-rule-strong)",
+                color: "var(--ink-primary)",
+              }}
+            >
+              <Minus className="h-3 w-3" />
+            </button>
+            <span className="min-w-8 text-center font-mono text-[11px]">
+              {currentVal ?? 0}
+              {tracker.target_value !== null ? `/${tracker.target_value}` : ""}
+            </span>
+            <button
+              type="button"
+              aria-label={`Increment ${tracker.name}`}
+              onClick={() => onLogValue(tracker.id, (currentVal ?? 0) + 1)}
+              className="flex h-6 w-6 items-center justify-center rounded border"
+              style={{
+                backgroundColor: "var(--paper-surface)",
+                borderColor: "var(--paper-rule-strong)",
+                color: "var(--ink-primary)",
+              }}
+            >
+              <Plus className="h-3 w-3" />
+            </button>
+          </div>
+        )}
+
+        {tracker.metric_type === "number" && (
+          <div className="flex items-center gap-1">
+            <input
+              type="number"
+              step="any"
+              value={numberDraft}
+              onChange={(e) => setNumberDraft(e.target.value)}
+              onBlur={() => {
+                void commitNumber();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              placeholder="—"
+              aria-label={`${tracker.name} value`}
+              className="w-16 rounded border px-1.5 py-0.5 font-mono text-[11px] focus:outline-none"
+              style={{
+                backgroundColor: "var(--paper-bg)",
+                borderColor: "var(--paper-rule-strong)",
+                color: "var(--ink-primary)",
+              }}
+            />
+            {tracker.unit && (
+              <span
+                className="font-mono text-[10px]"
+                style={{ color: "var(--ink-muted)" }}
+              >
+                {tracker.unit}
+              </span>
+            )}
+          </div>
+        )}
+
+        {tracker.metric_type === "time" && (
+          <div className="flex items-center gap-1">
+            <input
+              type="time"
+              value={timeDraft}
+              onChange={(e) => {
+                setTimeDraft(e.target.value);
+                const mins = parseHHMMToMinutes(e.target.value);
+                if (mins !== null) void onLogValue(tracker.id, mins);
+                else if (!e.target.value) void onLogValue(tracker.id, null);
+              }}
+              aria-label={`${tracker.name} time`}
+              className="rounded border px-1 py-0.5 font-mono text-[11px] focus:outline-none"
+              style={{
+                backgroundColor: "var(--paper-bg)",
+                borderColor: "var(--paper-rule-strong)",
+                color: "var(--ink-primary)",
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const nowMins = getCurrentMinutesFromMidnight();
+                setTimeDraft(formatMinutes(nowMins));
+                void onLogValue(tracker.id, nowMins);
+              }}
+              className="flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[11px]"
+              style={{
+                backgroundColor: "var(--paper-surface)",
+                borderColor: "var(--paper-rule-strong)",
+                color: "var(--ink-accent)",
+              }}
+            >
+              <Clock className="h-2.5 w-2.5" />
+              Now
+            </button>
+          </div>
+        )}
+
+        {tracker.metric_type === "duration" && (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onLogValue(tracker.id, (currentVal ?? 0) + 30)}
+              className="rounded border px-1.5 py-0.5 font-mono text-[11px]"
+              style={{
+                backgroundColor: "var(--paper-surface)",
+                borderColor: "var(--paper-rule-strong)",
+                color: "var(--ink-accent)",
+              }}
+            >
+              +30m
+            </button>
+            <span
+              className="font-mono text-[11px]"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              {currentVal !== null ? formatDuration(currentVal) : "0m"}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {tracker.metric_type === "stack" && (
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {(config.stackItems ?? []).map((item) => {
+            const countToday = stackEvents.filter(
+              (ev) => ev.item_key === item.key
+            ).length;
+            const flashed = flashChip === item.key;
+
+            return (
+              <button
+                key={item.key}
+                type="button"
+                title={item.label}
+                onClick={async () => {
+                  await onLogStackChip(tracker.id, item.key);
+                  setFlashChip(item.key);
+                  setTimeout(() => {
+                    setFlashChip((prev) => (prev === item.key ? null : prev));
+                  }, 1100);
+                }}
+                className="rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors"
+                style={{
+                  backgroundColor: flashed
+                    ? "var(--ink-green-deep)"
+                    : countToday > 0
+                      ? "var(--paper-surface)"
+                      : "var(--paper-bg)",
+                  borderColor: flashed
+                    ? "var(--ink-green-deep)"
+                    : countToday > 0
+                      ? "var(--ink-accent)"
+                      : "var(--paper-rule-strong)",
+                  color: flashed ? "#FAF7F2" : "var(--ink-primary)",
+                }}
+              >
+                {flashed
+                  ? `✓ ${item.key}`
+                  : countToday > 0
+                    ? `${item.key} · ${countToday}`
+                    : `+ ${item.key}`}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function WidgetApp() {
+  usePaperTheme();
+  const {
+    todayDate,
+    entries,
+    dayScore,
+    pinnedTrackers,
+    logsByTrackerId,
+    stackEventsByTrackerId,
+    alwaysOnTop,
+    loading,
+    quickAddEntry,
+    toggleEntryStatus,
+    logHabitValue,
+    logStackChip,
+    togglePin,
+    expandToMain,
+    hideWidget,
+  } = useWidget();
+
+  const [quickInput, setQuickInput] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function handleQuickAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!quickInput.trim()) return;
+    const ok = await quickAddEntry(quickInput);
+    if (ok) {
+      setQuickInput("");
+      inputRef.current?.focus();
+    }
+  }
+
+  const pctText =
+    dayScore.totalTasks > 0 && dayScore.percent !== null
+      ? `${dayScore.percent}%`
+      : "0 tasks";
+
+  return (
+    <div
+      className="flex h-screen flex-col overflow-hidden border shadow-lg"
+      style={{
+        backgroundColor: "var(--paper-elevated)",
+        borderColor: "var(--paper-rule-strong)",
+        color: "var(--ink-primary)",
+      }}
+    >
+      {/* Draggable Paper Index Card Header */}
+      <header
+        className="flex shrink-0 items-center justify-between border-b px-3 py-2"
+        style={{
+          backgroundColor: "var(--paper-surface)",
+          borderColor: "var(--paper-rule)",
+        }}
+      >
+        <div
+          data-tauri-drag-region
+          className="flex min-w-0 flex-1 cursor-grab items-center gap-2 select-none active:cursor-grabbing"
+        >
+          <span
+            data-tauri-drag-region
+            className="font-serif text-sm font-semibold"
+          >
+            {formatCompactDayHeader(todayDate)}
+          </span>
+          <span
+            data-tauri-drag-region
+            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px]"
+            style={{
+              backgroundColor: "var(--paper-elevated)",
+              borderColor: "var(--paper-rule-strong)",
+              color: "var(--ink-secondary)",
+            }}
+          >
+            <span
+              className="inline-block h-2 w-2 rounded-full border"
+              style={{
+                backgroundColor: SCORE_DOT_COLORS[dayScore.score],
+                borderColor: "var(--paper-rule-strong)",
+              }}
+            />
+            {pctText}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              void togglePin();
+            }}
+            title={alwaysOnTop ? "Unpin from top" : "Pin always on top"}
+            aria-label="Toggle always on top"
+            className="flex h-6 w-6 items-center justify-center rounded border hover:opacity-80"
+            style={{
+              backgroundColor: alwaysOnTop
+                ? "var(--paper-elevated)"
+                : "transparent",
+              borderColor: alwaysOnTop
+                ? "var(--ink-accent)"
+                : "var(--paper-rule)",
+              color: alwaysOnTop ? "var(--ink-accent)" : "var(--ink-muted)",
+            }}
+          >
+            {alwaysOnTop ? (
+              <Pin className="h-3 w-3" />
+            ) : (
+              <PinOff className="h-3 w-3" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              void expandToMain();
+            }}
+            title="Open Full Journal"
+            aria-label="Expand to full journal"
+            className="flex h-6 w-6 items-center justify-center rounded border hover:opacity-80"
+            style={{
+              backgroundColor: "var(--paper-elevated)",
+              borderColor: "var(--paper-rule)",
+              color: "var(--ink-secondary)",
+            }}
+          >
+            <Maximize2 className="h-3 w-3" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              void hideWidget();
+            }}
+            title="Hide widget (Alt+Shift+B)"
+            aria-label="Hide widget"
+            className="flex h-6 w-6 items-center justify-center rounded border hover:opacity-80"
+            style={{
+              backgroundColor: "var(--paper-elevated)",
+              borderColor: "var(--paper-rule)",
+              color: "var(--ink-secondary)",
+            }}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </header>
+
+      {/* Quick-Add Input */}
+      <form
+        onSubmit={handleQuickAdd}
+        className="shrink-0 border-b px-3 py-2"
+        style={{ borderColor: "var(--paper-rule)" }}
+      >
+        <div
+          className="flex items-center gap-1.5 rounded border px-2 py-1 focus-within:ring-1"
+          style={{
+            backgroundColor: "var(--paper-bg)",
+            borderColor: "var(--paper-rule-strong)",
+            ["--tw-ring-color" as string]: "var(--ink-accent)",
+          }}
+        >
+          <input
+            ref={inputRef}
+            type="text"
+            value={quickInput}
+            onChange={(e) => setQuickInput(e.target.value)}
+            placeholder="Quick add… 2pm-4pm Read book"
+            aria-label="Widget quick add"
+            className="min-w-0 flex-1 bg-transparent text-xs focus:outline-none"
+            style={{ color: "var(--ink-primary)" }}
+          />
+          <button
+            type="submit"
+            disabled={!quickInput.trim()}
+            aria-label="Submit quick entry"
+            className="flex h-5 w-5 items-center justify-center rounded disabled:opacity-35"
+            style={{ color: "var(--ink-accent)" }}
+          >
+            <CornerDownLeft className="h-3 w-3" />
+          </button>
+        </div>
+      </form>
+
+      {/* Scrollable Tasks & Pinned Habits */}
+      <div className="flex-1 space-y-4 overflow-y-auto px-3 py-2.5">
+        <section>
+          <h2
+            className="mb-1 text-[10px] font-semibold tracking-wider uppercase"
+            style={{ color: "var(--ink-muted)" }}
+          >
+            Today&apos;s Tasks
+          </h2>
+
+          {loading ? (
+            <p className="py-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+              Loading…
+            </p>
+          ) : entries.length === 0 ? (
+            <p className="py-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+              No entries yet today.
+            </p>
+          ) : (
+            <ul className="border-t" style={{ borderColor: "var(--paper-rule)" }}>
+              {entries.map((entry) => {
+                const done = entry.status === "done";
+                const dropped = entry.status === "dropped";
+                const migrated = entry.status === "migrated";
+                const isNote = entry.entry_type === "note";
+                const timeBadge = formatTimeRange(
+                  entry.start_time,
+                  entry.end_time
+                );
+                const signifier = migrated
+                  ? ">"
+                  : dropped
+                    ? "—"
+                    : entry.entry_type === "event"
+                      ? done
+                        ? "×"
+                        : "○"
+                      : isNote
+                        ? "–"
+                        : done
+                          ? "×"
+                          : "•";
+
+                return (
+                  <li
+                    key={entry.id}
+                    className="paper-row flex items-start gap-2 py-1.5 text-xs"
+                  >
+                    <button
+                      type="button"
+                      disabled={isNote || migrated}
+                      onClick={() => toggleEntryStatus(entry)}
+                      className="font-mono font-semibold"
+                      style={{
+                        color:
+                          done || dropped || migrated
+                            ? "var(--ink-muted)"
+                            : entry.entry_type === "event"
+                              ? "var(--ink-accent)"
+                              : "var(--ink-primary)",
+                      }}
+                    >
+                      {signifier}
+                    </button>
+                    <div className="min-w-0 flex-1 leading-snug break-words">
+                      {timeBadge && (
+                        <span
+                          className="mr-1.5 rounded border px-1 font-mono text-[10px]"
+                          style={{
+                            backgroundColor: "var(--paper-surface)",
+                            borderColor: "var(--paper-rule)",
+                            color: "var(--ink-secondary)",
+                          }}
+                        >
+                          {timeBadge}
+                        </span>
+                      )}
+                      <span
+                        className={done || dropped ? "paper-strike" : ""}
+                        style={{
+                          color:
+                            done || dropped || migrated
+                              ? "var(--ink-muted)"
+                              : "var(--ink-primary)",
+                        }}
+                      >
+                        {entry.content}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2
+            className="mb-1 text-[10px] font-semibold tracking-wider uppercase"
+            style={{ color: "var(--ink-muted)" }}
+          >
+            Pinned Habits &amp; Supplements
+          </h2>
+
+          {pinnedTrackers.length === 0 ? (
+            <p className="py-1 text-xs" style={{ color: "var(--ink-muted)" }}>
+              No pinned trackers (enable &ldquo;Show in Desktop
+              Mini-Widget&rdquo;).
+            </p>
+          ) : (
+            <div className="border-t" style={{ borderColor: "var(--paper-rule)" }}>
+              {pinnedTrackers.map((tracker) => (
+                <CompactHabitRow
+                  key={tracker.id}
+                  tracker={tracker}
+                  log={logsByTrackerId.get(tracker.id)}
+                  stackEvents={stackEventsByTrackerId.get(tracker.id) ?? []}
+                  onLogValue={logHabitValue}
+                  onLogStackChip={logStackChip}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

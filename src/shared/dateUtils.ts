@@ -42,6 +42,15 @@ export function formatDayHeader(dateKey: string): string {
   }).format(date);
 }
 
+export function formatCompactDayHeader(dateKey: string): string {
+  const date = parseLocalDateKey(dateKey);
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
 export function formatYearSubtitle(dateKey: string): string {
   const date = parseLocalDateKey(dateKey);
   return String(date.getFullYear());
