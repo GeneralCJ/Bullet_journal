@@ -86,6 +86,20 @@ export interface WeeklyReview {
   deleted_at: string | null;
 }
 
+export interface TrackerStackItem {
+  key: string;
+  label: string;
+  cadence: "daily" | "periodic";
+}
+
+export interface TrackerConfig {
+  targetDirection?: "gte" | "lte";
+  isEveningRollover?: boolean;
+  countdownDate?: string | null;
+  countdownLabel?: string;
+  stackItems?: TrackerStackItem[];
+}
+
 export interface Tracker {
   id: string;
   name: string;
