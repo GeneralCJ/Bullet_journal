@@ -1,8 +1,11 @@
-import { LogicalPosition, LogicalSize } from "@tauri-apps/api/dpi";
+import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
+import { emit } from "@tauri-apps/api/event";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
+  availableMonitors,
   currentMonitor,
   primaryMonitor,
+  type Monitor,
   type Window,
 } from "@tauri-apps/api/window";
 import { getSetting, setSetting } from "../db/repositories/settingsRepo";
@@ -10,13 +13,26 @@ import {
   computeWidgetPlacement,
   normalizeDockPosition,
   parseSavedCustomPos,
+  selectTargetMonitorRect,
   type CustomWidgetPos,
   type WidgetDockPosition,
+  type WorkAreaRect,
 } from "./widgetPlacement";
 
 export const WIDGET_DOCK_KEY = "widget_dock";
 export const WIDGET_CUSTOM_POS_KEY = "widget_custom_pos";
 export const WIDGET_PIN_KEY = "widget_always_on_top";
+export const WIDGET_SUPPRESS_MOVE_EVENT = "widget-suppress-move";
+
+function toWorkAreaRect(monitor: Monitor): WorkAreaRect {
+  return {
+    x: monitor.workArea.position.x,
+    y: monitor.workArea.position.y,
+    width: monitor.workArea.size.width,
+    height: monitor.workArea.size.height,
+    scaleFactor: monitor.scaleFactor,
+  };
+}
 
 export async function applyWidgetDockPosition(
   win: Window | WebviewWindow,
@@ -24,23 +40,31 @@ export async function applyWidgetDockPosition(
   customPos?: CustomWidgetPos | null
 ): Promise<void> {
   try {
-    const monitor = (await currentMonitor()) ?? (await primaryMonitor());
-    if (!monitor) return;
+    const [monitors, curMon, priMon, widgetOuterPos] = await Promise.all([
+      availableMonitors().catch(() => []),
+      currentMonitor().catch(() => null),
+      primaryMonitor().catch(() => null),
+      dock === "custom"
+        ? Promise.resolve(null)
+        : win.outerPosition().catch(() => null),
+    ]);
 
-    const placement = computeWidgetPlacement(
-      dock,
-      {
-        x: monitor.workArea.position.x,
-        y: monitor.workArea.position.y,
-        width: monitor.workArea.size.width,
-        height: monitor.workArea.size.height,
-        scaleFactor: monitor.scaleFactor,
-      },
-      customPos
+    const monitorRects = monitors.map(toWorkAreaRect);
+    const fallbackMonitor = curMon ?? priMon ?? monitors[0] ?? null;
+    if (!fallbackMonitor && monitorRects.length === 0) return;
+
+    const targetRect = selectTargetMonitorRect(
+      monitorRects,
+      fallbackMonitor ? toWorkAreaRect(fallbackMonitor) : null,
+      dock === "custom" ? customPos : widgetOuterPos
     );
+    if (!targetRect) return;
 
-    await win.setSize(new LogicalSize(placement.width, placement.height));
-    await win.setPosition(new LogicalPosition(placement.x, placement.y));
+    const placement = computeWidgetPlacement(dock, targetRect, customPos);
+
+    // Move first in physical screen space so Windows resolves the target monitor's DPI before sizing.
+    await win.setPosition(new PhysicalPosition(placement.x, placement.y));
+    await win.setSize(new PhysicalSize(placement.width, placement.height));
   } catch (err) {
     console.error("Failed to position widget window:", err);
   }
@@ -67,6 +91,10 @@ export async function togglePinnedWidgetFromMain(): Promise<boolean> {
       return false;
     }
 
+    if (await widget.isMinimized()) {
+      await widget.unminimize();
+    }
+
     const [dockRaw, customRaw] = await Promise.all([
       getSetting(WIDGET_DOCK_KEY),
       getSetting(WIDGET_CUSTOM_POS_KEY),
@@ -75,11 +103,13 @@ export async function togglePinnedWidgetFromMain(): Promise<boolean> {
     const dock = normalizeDockPosition(dockRaw);
     const customPos = parseSavedCustomPos(customRaw);
 
+    await emit(WIDGET_SUPPRESS_MOVE_EVENT, { dock });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+
     await applyWidgetDockPosition(widget, dock, customPos);
     await widget.setAlwaysOnTop(true);
     await setSetting(WIDGET_PIN_KEY, "true");
     await widget.show();
-    await widget.unminimize();
     await widget.setFocus();
     return true;
   } catch (err) {

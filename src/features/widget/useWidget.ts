@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useDbSubscription } from "../../db/events";
@@ -40,6 +41,7 @@ import {
   WIDGET_CUSTOM_POS_KEY,
   WIDGET_DOCK_KEY,
   WIDGET_PIN_KEY,
+  WIDGET_SUPPRESS_MOVE_EVENT,
 } from "../../shared/widgetWindowActions";
 
 export type WidgetWndSaveState = "idle" | "unsaved" | "saving" | "saved";
@@ -64,13 +66,17 @@ export function useWidget() {
   const wndDraftRef = useRef(wndDraft);
   wndDraftRef.current = wndDraft;
   const suppressMoveSaveUntilRef = useRef(0);
+  const moveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pinLoadSeqRef = useRef(0);
 
   const loadPinState = useCallback(async () => {
+    const seq = ++pinLoadSeqRef.current;
     try {
       const [savedPin, savedDock] = await Promise.all([
         getSetting(WIDGET_PIN_KEY),
         getSetting(WIDGET_DOCK_KEY),
       ]);
+      if (seq !== pinLoadSeqRef.current) return;
       const pinned = savedPin === null ? true : savedPin === "true";
       setAlwaysOnTop(pinned);
       setDockPosition(normalizeDockPosition(savedDock));
@@ -138,7 +144,11 @@ export function useWidget() {
         const dock = normalizeDockPosition(dockRaw);
         const customPos = parseSavedCustomPos(customRaw);
         setDockPosition(dock);
-        suppressMoveSaveUntilRef.current = Date.now() + 700;
+        if (moveTimerRef.current) {
+          clearTimeout(moveTimerRef.current);
+          moveTimerRef.current = null;
+        }
+        suppressMoveSaveUntilRef.current = Date.now() + 1000;
         await applyWidgetDockPosition(getCurrentWindow(), dock, customPos);
       } catch (err) {
         console.error("Failed to initialize widget placement:", err);
@@ -151,25 +161,56 @@ export function useWidget() {
   }, []);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let unlisten: (() => void) | null = null;
+    let unlistenMove: (() => void) | null = null;
+    let unlistenSuppress: (() => void) | null = null;
     let disposed = false;
 
     async function listenMove() {
       try {
+        const stopSuppress = await listen<{ dock?: string }>(
+          WIDGET_SUPPRESS_MOVE_EVENT,
+          (event) => {
+            if (moveTimerRef.current) {
+              clearTimeout(moveTimerRef.current);
+              moveTimerRef.current = null;
+            }
+            suppressMoveSaveUntilRef.current = Date.now() + 1500;
+            if (event.payload?.dock) {
+              setDockPosition(normalizeDockPosition(event.payload.dock));
+            }
+          }
+        );
+        if (disposed) {
+          stopSuppress();
+          return;
+        }
+        unlistenSuppress = stopSuppress;
+
         const win = getCurrentWindow();
-        const stop = await win.onMoved(({ payload }) => {
+        const stopMove = await win.onMoved(({ payload }) => {
           if (Date.now() < suppressMoveSaveUntilRef.current) return;
-          if (timer) clearTimeout(timer);
-          timer = setTimeout(async () => {
+          if (moveTimerRef.current) clearTimeout(moveTimerRef.current);
+          moveTimerRef.current = setTimeout(async () => {
+            moveTimerRef.current = null;
+            if (Date.now() < suppressMoveSaveUntilRef.current) return;
             try {
-              const scale = await win.scaleFactor();
-              const logicalX = Math.round(payload.x / (scale > 0 ? scale : 1));
-              const logicalY = Math.round(payload.y / (scale > 0 ? scale : 1));
+              const [minimized, visible, outerSize] = await Promise.all([
+                win.isMinimized(),
+                win.isVisible(),
+                win.outerSize(),
+              ]);
+              if (minimized || !visible) return;
+
+              ++pinLoadSeqRef.current;
               setDockPosition("custom");
               await setSetting(
                 WIDGET_CUSTOM_POS_KEY,
-                JSON.stringify({ x: logicalX, y: logicalY })
+                JSON.stringify({
+                  x: Math.round(payload.x),
+                  y: Math.round(payload.y),
+                  width: Math.round(outerSize.width),
+                  height: Math.round(outerSize.height),
+                })
               );
               await setSetting(WIDGET_DOCK_KEY, "custom");
             } catch (err) {
@@ -178,9 +219,9 @@ export function useWidget() {
           }, 400);
         });
         if (disposed) {
-          stop();
+          stopMove();
         } else {
-          unlisten = stop;
+          unlistenMove = stopMove;
         }
       } catch (err) {
         console.error("Failed to attach widget move listener:", err);
@@ -190,8 +231,12 @@ export function useWidget() {
     void listenMove();
     return () => {
       disposed = true;
-      if (timer) clearTimeout(timer);
-      unlisten?.();
+      if (moveTimerRef.current) {
+        clearTimeout(moveTimerRef.current);
+        moveTimerRef.current = null;
+      }
+      unlistenSuppress?.();
+      unlistenMove?.();
     };
   }, []);
 
@@ -316,9 +361,14 @@ export function useWidget() {
   }, [alwaysOnTop]);
 
   const snapToDock = useCallback(async (dock: WidgetDockPosition) => {
+    ++pinLoadSeqRef.current;
+    if (moveTimerRef.current) {
+      clearTimeout(moveTimerRef.current);
+      moveTimerRef.current = null;
+    }
     setDockPosition(dock);
     try {
-      suppressMoveSaveUntilRef.current = Date.now() + 700;
+      suppressMoveSaveUntilRef.current = Date.now() + 1000;
       const win = getCurrentWindow();
       await applyWidgetDockPosition(win, dock, null);
       await win.setAlwaysOnTop(true);

@@ -3,6 +3,7 @@ import {
   computeWidgetPlacement,
   normalizeDockPosition,
   parseSavedCustomPos,
+  selectTargetMonitorRect,
   type WorkAreaRect,
 } from "./widgetPlacement";
 
@@ -11,7 +12,15 @@ const WORK_AREA_1080P_125: WorkAreaRect = {
   y: 0,
   width: 1920,
   height: 1032,
-  scaleFactor: 1.25, // 1536 x 825.6 logical
+  scaleFactor: 1.25,
+};
+
+const SECONDARY_MONITOR: WorkAreaRect = {
+  x: -1280,
+  y: 100,
+  width: 1280,
+  height: 760,
+  scaleFactor: 1,
 };
 
 describe("widgetPlacement", () => {
@@ -28,40 +37,39 @@ describe("widgetPlacement", () => {
     expect(normalizeDockPosition("center-nowhere")).toBe("left");
   });
 
-  it("parses saved custom positions safely", () => {
+  it("parses saved custom positions including optional width and height safely", () => {
     expect(parseSavedCustomPos('{"x":120,"y":80}')).toEqual({ x: 120, y: 80 });
+    expect(
+      parseSavedCustomPos('{"x":-500,"y":140,"width":420,"height":800}')
+    ).toEqual({ x: -500, y: 140, width: 420, height: 800 });
     expect(parseSavedCustomPos(null)).toBeNull();
     expect(parseSavedCustomPos("bad-json")).toBeNull();
     expect(parseSavedCustomPos('{"x":"abc","y":10}')).toBeNull();
   });
 
-  it("computes full-height left and right edge docks in logical pixels respecting scaleFactor", () => {
+  it("computes full-height left and right edge docks in physical pixels respecting scaleFactor", () => {
     const left = computeWidgetPlacement("left", WORK_AREA_1080P_125);
-    expect(left.x).toBe(12);
-    expect(left.y).toBe(12);
-    expect(left.width).toBe(360);
-    expect(left.height).toBe(Math.round(1032 / 1.25) - 24);
+    expect(left).toEqual({
+      x: 15, // 12 * 1.25
+      y: 15,
+      width: 450, // 360 * 1.25
+      height: 1032 - 30,
+    });
 
     const right = computeWidgetPlacement("right", WORK_AREA_1080P_125);
-    expect(right.x).toBe(Math.round(1920 / 1.25) - 360 - 12);
-    expect(right.y).toBe(12);
-    expect(right.width).toBe(360);
-    expect(right.height).toBe(Math.round(1032 / 1.25) - 24);
+    expect(right).toEqual({
+      x: 1920 - 450 - 15,
+      y: 15,
+      width: 450,
+      height: 1032 - 30,
+    });
   });
 
-  it("computes 4 corner placements and clamps secondary monitor offsets cleanly", () => {
-    const secondary: WorkAreaRect = {
-      x: -1280,
-      y: 100,
-      width: 1280,
-      height: 760,
-      scaleFactor: 1,
-    };
-
-    const tl = computeWidgetPlacement("top-left", secondary);
+  it("computes 4 corner placements on negative-offset monitors accurately", () => {
+    const tl = computeWidgetPlacement("top-left", SECONDARY_MONITOR);
     expect(tl).toEqual({ x: -1268, y: 112, width: 360, height: 540 });
 
-    const br = computeWidgetPlacement("bottom-right", secondary);
+    const br = computeWidgetPlacement("bottom-right", SECONDARY_MONITOR);
     expect(br).toEqual({
       x: -1280 + 1280 - 360 - 12,
       y: 100 + 760 - 540 - 12,
@@ -70,14 +78,40 @@ describe("widgetPlacement", () => {
     });
   });
 
-  it("clamps custom coordinates within visible work area bounds", () => {
+  it("preserves custom size and clamps custom coordinates within target monitor bounds", () => {
+    const custom = computeWidgetPlacement("custom", SECONDARY_MONITOR, {
+      x: -900,
+      y: 120,
+      width: 400,
+      height: 700,
+    });
+    expect(custom).toEqual({ x: -900, y: 120, width: 400, height: 700 });
+
     const clamped = computeWidgetPlacement("custom", WORK_AREA_1080P_125, {
       x: 5000,
       y: -50,
     });
-    expect(clamped.width).toBe(360);
-    expect(clamped.height).toBe(540);
-    expect(clamped.x).toBe(Math.round(1920 / 1.25) - 360);
-    expect(clamped.y).toBe(0);
+    expect(clamped).toEqual({
+      x: 1920 - 450,
+      y: 0,
+      width: 450,
+      height: 675, // 540 * 1.25
+    });
+  });
+
+  it("selects the monitor containing saved custom coordinates across mixed-DPI displays", () => {
+    const picked = selectTargetMonitorRect(
+      [WORK_AREA_1080P_125, SECONDARY_MONITOR],
+      WORK_AREA_1080P_125,
+      { x: -900, y: 200 }
+    );
+    expect(picked).toEqual(SECONDARY_MONITOR);
+
+    const fallback = selectTargetMonitorRect(
+      [WORK_AREA_1080P_125, SECONDARY_MONITOR],
+      WORK_AREA_1080P_125,
+      null
+    );
+    expect(fallback).toEqual(WORK_AREA_1080P_125);
   });
 });
