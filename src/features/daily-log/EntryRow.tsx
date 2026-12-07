@@ -149,7 +149,7 @@ export function EntryRow({
                   ? "Restore task"
                   : "Complete"
         }
-        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-sm font-semibold transition-colors disabled:cursor-default"
+        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-semibold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-surface)] disabled:cursor-default disabled:hover:border-transparent disabled:hover:bg-transparent"
         style={{
           color:
             isCompleted || isDropped || isMigrated

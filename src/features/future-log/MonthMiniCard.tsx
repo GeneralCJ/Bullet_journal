@@ -175,7 +175,7 @@ export function MonthMiniCard({
                 <button
                   type="button"
                   onClick={() => onToggleMilestone(entry)}
-                  className="mt-0.5 font-mono font-semibold"
+                  className="-mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-semibold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-surface)]"
                   style={{
                     color: done ? "var(--ink-muted)" : "var(--ink-accent)",
                   }}

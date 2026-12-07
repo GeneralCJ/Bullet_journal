@@ -240,7 +240,7 @@ export function WeeklySpreadView({
                           type="button"
                           disabled={entry.entry_type === "note" || migrated}
                           onClick={() => toggleEntry(entry)}
-                          className="font-mono font-semibold"
+                          className="-mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-semibold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-surface)] disabled:cursor-default disabled:hover:border-transparent disabled:hover:bg-transparent"
                           style={{
                             color:
                               done || dropped || migrated
@@ -382,7 +382,7 @@ export function WeeklySpreadView({
                     <button
                       type="button"
                       onClick={() => toggleEntry(goal)}
-                      className="font-mono font-bold"
+                      className="-mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-bold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-elevated)]"
                       style={{
                         color: done ? "var(--ink-muted)" : "var(--ink-accent)",
                       }}

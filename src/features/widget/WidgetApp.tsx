@@ -84,7 +84,7 @@ function CompactHabitRow({
             onClick={() =>
               onLogValue(tracker.id, currentVal && currentVal >= 1 ? null : 1)
             }
-            className="flex h-6 items-center gap-1 rounded border px-2 font-mono text-[11px]"
+            className="flex h-7 items-center gap-1.5 rounded border px-2.5 font-mono text-xs font-medium"
             style={{
               backgroundColor:
                 currentVal && currentVal >= 1
@@ -518,7 +518,7 @@ export function WidgetApp() {
                       type="button"
                       disabled={isNote || migrated}
                       onClick={() => toggleEntryStatus(entry)}
-                      className="font-mono font-semibold"
+                      className="-mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-semibold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-surface)] disabled:cursor-default disabled:hover:border-transparent disabled:hover:bg-transparent"
                       style={{
                         color:
                           done || dropped || migrated

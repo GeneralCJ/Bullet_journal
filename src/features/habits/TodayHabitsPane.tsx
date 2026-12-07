@@ -264,7 +264,7 @@ function TrackerCard({
             onClick={() =>
               onLogValue(tracker.id, currentVal && currentVal >= 1 ? null : 1)
             }
-            className="flex items-center gap-2 rounded border px-2.5 py-1 text-xs font-medium transition-colors"
+            className="flex h-8 items-center gap-2 rounded border px-3 py-1.5 text-xs font-medium transition-colors"
             style={{
               backgroundColor:
                 currentVal && currentVal >= 1

@@ -201,7 +201,7 @@ export function MonthlyLogView({
                                 <button
                                   type="button"
                                   onClick={() => toggleEntryStatus(ev)}
-                                  className="font-mono font-semibold"
+                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-semibold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-surface)]"
                                   style={{
                                     color: done
                                       ? "var(--ink-muted)"
@@ -500,7 +500,7 @@ export function MonthlyLogView({
                           type="button"
                           disabled={migrated}
                           onClick={() => toggleEntryStatus(task)}
-                          className="mt-0.5 font-mono font-semibold"
+                          className="-mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-semibold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-surface)] disabled:cursor-default disabled:hover:border-transparent disabled:hover:bg-transparent"
                           style={{
                             color:
                               done || migrated
