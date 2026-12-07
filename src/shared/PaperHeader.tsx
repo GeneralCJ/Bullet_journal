@@ -6,6 +6,7 @@ import {
   Feather,
   HardDrive,
   Moon,
+  Palette,
   Sun,
   Tag,
 } from "lucide-react";
@@ -19,7 +20,9 @@ import {
   formatMonthTitle,
   getWeekStartMonday,
 } from "./calendarUtils";
+import { ColourPalettePopover } from "./ColourPalettePopover";
 import { addDaysToDateKey, getTodayDateKey, isTodayDateKey } from "./dateUtils";
+import { getWadaPalette, type WadaPaletteId } from "./wadaPalettes";
 
 export type NotebookTab = "future" | "monthly" | "daily" | "analytics";
 
@@ -48,6 +51,8 @@ interface PaperHeaderProps {
   onToggleTheme: () => void;
   showMotif?: boolean;
   onToggleMotif?: () => void;
+  paletteId?: WadaPaletteId;
+  onSelectPalette?: (id: WadaPaletteId) => void;
   onOpenCollections: () => void;
   collectionCount: number;
   backup: HeaderBackupProps;
@@ -67,25 +72,41 @@ export function PaperHeader({
   onToggleTheme,
   showMotif = true,
   onToggleMotif,
+  paletteId = "default",
+  onSelectPalette,
   onOpenCollections,
   collectionCount,
   backup,
 }: PaperHeaderProps) {
   const [backupOpen, setBackupOpen] = useState(false);
+  const [colourOpen, setColourOpen] = useState(false);
   const backupContainerRef = useRef<HTMLDivElement>(null);
+  const colourContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!backupOpen) return;
+    if (!backupOpen && !colourOpen) return;
     function handleMouseDown(e: MouseEvent) {
+      const target = e.target as Node;
       if (
+        backupOpen &&
         backupContainerRef.current &&
-        !backupContainerRef.current.contains(e.target as Node)
+        !backupContainerRef.current.contains(target)
       ) {
         setBackupOpen(false);
       }
+      if (
+        colourOpen &&
+        colourContainerRef.current &&
+        !colourContainerRef.current.contains(target)
+      ) {
+        setColourOpen(false);
+      }
     }
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setBackupOpen(false);
+      if (e.key === "Escape") {
+        setBackupOpen(false);
+        setColourOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleMouseDown);
     document.addEventListener("keydown", handleKeyDown);
@@ -93,7 +114,9 @@ export function PaperHeader({
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [backupOpen]);
+  }, [backupOpen, colourOpen]);
+
+  const activePalette = getWadaPalette(paletteId);
 
   const isToday = isTodayDateKey(selectedDate);
   const weekStart = getWeekStartMonday(selectedDate);
@@ -356,7 +379,10 @@ export function PaperHeader({
           <div ref={backupContainerRef} className="relative">
             <button
               type="button"
-              onClick={() => setBackupOpen((prev) => !prev)}
+              onClick={() => {
+                setColourOpen(false);
+                setBackupOpen((prev) => !prev);
+              }}
               aria-expanded={backupOpen}
               aria-haspopup="dialog"
               title={
@@ -428,6 +454,61 @@ export function PaperHeader({
               <Feather className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Motif</span>
             </button>
+          )}
+
+          {onSelectPalette && (
+            <div ref={colourContainerRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setBackupOpen(false);
+                  setColourOpen((prev) => !prev);
+                }}
+                aria-expanded={colourOpen}
+                aria-haspopup="dialog"
+                title={`Colour combination: ${activePalette.name}`}
+                className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors hover:opacity-90"
+                style={{
+                  backgroundColor:
+                    paletteId !== "default"
+                      ? "var(--btn-secondary-bg)"
+                      : "var(--paper-elevated)",
+                  borderColor:
+                    colourOpen || paletteId !== "default"
+                      ? "var(--btn-secondary-border)"
+                      : "var(--paper-rule)",
+                  color:
+                    paletteId !== "default"
+                      ? "var(--btn-secondary-fg)"
+                      : "var(--ink-secondary)",
+                }}
+              >
+                <Palette className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">
+                  {paletteId === "default" ? "Colour" : activePalette.code}
+                </span>
+                {paletteId !== "default" && (
+                  <span className="flex items-center gap-0.5">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: activePalette.swatches[0] }}
+                    />
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: activePalette.swatches[2] }}
+                    />
+                  </span>
+                )}
+              </button>
+
+              <ColourPalettePopover
+                open={colourOpen}
+                paletteId={paletteId}
+                onSelectPalette={(id) => {
+                  onSelectPalette(id);
+                }}
+              />
+            </div>
           )}
 
           <button

@@ -33,7 +33,7 @@ export function App() {
 
   const { theme, toggleTheme } = usePaperTheme();
   const { showMotif, toggleMotif } = useEndpaperSetting();
-  useColourPalette();
+  const { paletteId, selectPalette } = useColourPalette();
   const backup = useBackup();
   const {
     collections,
@@ -97,6 +97,10 @@ export function App() {
         showMotif={showMotif}
         onToggleMotif={() => {
           void toggleMotif();
+        }}
+        paletteId={paletteId}
+        onSelectPalette={(id) => {
+          void selectPalette(id);
         }}
         onOpenCollections={() => setCollectionsModalOpen(true)}
         collectionCount={activeCollections.length}
