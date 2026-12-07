@@ -336,72 +336,97 @@ export function TrackerModal({
           </div>
 
           {metricType !== "boolean" && metricType !== "stack" && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label
-                  className="mb-1 block text-xs font-medium"
-                  style={{ color: "var(--ink-secondary)" }}
-                >
-                  {metricType === "time" ? "Target (HH:MM)" : "Target Value"}
-                </label>
-                <input
-                  type="text"
-                  value={targetInput}
-                  onChange={(e) => setTargetInput(e.target.value)}
-                  placeholder={metricType === "time" ? "06:30" : "e.g. 240"}
-                  className="w-full rounded border px-3 py-1.5 font-mono text-sm focus:outline-none"
-                  style={{
-                    backgroundColor: "var(--paper-bg)",
-                    borderColor: "var(--paper-rule-strong)",
-                    color: "var(--ink-primary)",
-                  }}
-                />
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label
+                    className="mb-1 block text-xs font-medium"
+                    style={{ color: "var(--ink-secondary)" }}
+                  >
+                    {metricType === "time" ? "Target (HH:MM)" : "Target Value"}
+                  </label>
+                  <input
+                    type="text"
+                    value={targetInput}
+                    onChange={(e) => setTargetInput(e.target.value)}
+                    placeholder={metricType === "time" ? "06:30" : "e.g. 240"}
+                    className="w-full rounded border px-3 py-1.5 font-mono text-sm focus:outline-none"
+                    style={{
+                      backgroundColor: "var(--paper-bg)",
+                      borderColor: "var(--paper-rule-strong)",
+                      color: "var(--ink-primary)",
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    className="mb-1 block text-xs font-medium"
+                    style={{ color: "var(--ink-secondary)" }}
+                  >
+                    Goal Rule
+                  </label>
+                  <select
+                    value={targetDirection}
+                    onChange={(e) =>
+                      setTargetDirection(e.target.value as "gte" | "lte")
+                    }
+                    className="w-full rounded border px-2.5 py-1.5 text-sm focus:outline-none"
+                    style={{
+                      backgroundColor: "var(--paper-bg)",
+                      borderColor: "var(--paper-rule-strong)",
+                      color: "var(--ink-primary)",
+                    }}
+                  >
+                    <option value="gte">At least (&gt;=) — more is good</option>
+                    <option value="lte">At most (&lt;=) — less / earlier</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    className="mb-1 block text-xs font-medium"
+                    style={{ color: "var(--ink-secondary)" }}
+                  >
+                    Unit
+                  </label>
+                  <input
+                    type="text"
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    placeholder="kg, doses, min"
+                    className="w-full rounded border px-3 py-1.5 text-sm focus:outline-none"
+                    style={{
+                      backgroundColor: "var(--paper-bg)",
+                      borderColor: "var(--paper-rule-strong)",
+                      color: "var(--ink-primary)",
+                    }}
+                  />
+                </div>
               </div>
 
-              <div>
-                <label
-                  className="mb-1 block text-xs font-medium"
-                  style={{ color: "var(--ink-secondary)" }}
-                >
-                  Direction
-                </label>
-                <select
-                  value={targetDirection}
-                  onChange={(e) =>
-                    setTargetDirection(e.target.value as "gte" | "lte")
-                  }
-                  className="w-full rounded border px-2.5 py-1.5 text-sm focus:outline-none"
-                  style={{
-                    backgroundColor: "var(--paper-bg)",
-                    borderColor: "var(--paper-rule-strong)",
-                    color: "var(--ink-primary)",
-                  }}
-                >
-                  <option value="gte">At least (&gt;=)</option>
-                  <option value="lte">At most (&lt;=)</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  className="mb-1 block text-xs font-medium"
-                  style={{ color: "var(--ink-secondary)" }}
-                >
-                  Unit
-                </label>
-                <input
-                  type="text"
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  placeholder="kg, doses, min"
-                  className="w-full rounded border px-3 py-1.5 text-sm focus:outline-none"
-                  style={{
-                    backgroundColor: "var(--paper-bg)",
-                    borderColor: "var(--paper-rule-strong)",
-                    color: "var(--ink-primary)",
-                  }}
-                />
-              </div>
+              <p
+                className="rounded border px-2.5 py-1.5 text-[11px] leading-relaxed"
+                style={{
+                  backgroundColor: "var(--paper-surface)",
+                  borderColor: "var(--paper-rule)",
+                  color: "var(--ink-secondary)",
+                }}
+              >
+                {targetDirection === "gte" ? (
+                  <>
+                    <strong>At least (&gt;=):</strong> Success when you reach{" "}
+                    <strong>this value or more</strong> (e.g., Study &gt;= 240
+                    min, Minoxidil &gt;= 2 doses).
+                  </>
+                ) : (
+                  <>
+                    <strong>At most (&lt;=):</strong> Success when you stay at{" "}
+                    <strong>this value or less / earlier</strong> (e.g., Wake-up
+                    &lt;= 06:30, Weight &lt;= 72 kg).
+                  </>
+                )}
+              </p>
             </div>
           )}
 
