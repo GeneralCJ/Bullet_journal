@@ -18,6 +18,19 @@
         "height": 820,
         "minWidth": 960,
         "minHeight": 640
+      },
+      {
+        "label": "widget",
+        "title": "BuJo Quick Widget",
+        "width": 340,
+        "height": 520,
+        "minWidth": 300,
+        "minHeight": 380,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "visible": false,
+        "skipTaskbar": true,
+        "resizable": true
       }
     ],
     "security": {
