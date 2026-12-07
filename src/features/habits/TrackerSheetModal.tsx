@@ -498,7 +498,11 @@ export function TrackerSheetModal({
         {/* Bottom Inspection / Note Editor Bar */}
         {inspectDateKey && selectedTracker && (
           <form
-            onSubmit={saveInspectedNote}
+            onSubmit={(e) => {
+              const active = document.activeElement as HTMLElement | null;
+              void saveInspectedNote(e);
+              active?.blur();
+            }}
             className="mt-3 flex flex-wrap items-center gap-2 rounded border px-3 py-2"
             style={{
               backgroundColor: "var(--paper-surface)",

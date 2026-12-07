@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import type { Entry } from "../../db/types";
+import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
 import {
   formatMonthKey,
   getFutureMiniCalendarRows,
@@ -14,13 +15,14 @@ interface MonthMiniCardProps {
   monthIndex0: number;
   entries: Entry[];
   themeValue: string;
+  themeState?: "idle" | "unsaved" | "saving" | "saved";
   onOpenMonth: (monthKey: string) => void;
   onOpenDate: (dateKey: string) => void;
   onAddMilestone: (monthKey: string, raw: string) => Promise<boolean>;
   onToggleMilestone: (entry: Entry) => Promise<void>;
   onDeleteMilestone: (id: string) => Promise<void>;
   onThemeChange: (monthKey: string, val: string) => void;
-  onThemeBlur: (monthKey: string) => void;
+  onThemeSave: (monthKey: string) => Promise<void> | void;
 }
 
 export function MonthMiniCard({
@@ -28,15 +30,17 @@ export function MonthMiniCard({
   monthIndex0,
   entries,
   themeValue,
+  themeState = "idle",
   onOpenMonth,
   onOpenDate,
   onAddMilestone,
   onToggleMilestone,
   onDeleteMilestone,
   onThemeChange,
-  onThemeBlur,
+  onThemeSave,
 }: MonthMiniCardProps) {
   const [draft, setDraft] = useState("");
+  const milestoneInputRef = useRef<HTMLInputElement>(null);
   const monthKey = formatMonthKey(year, monthIndex0);
   const monthName = MONTH_NAMES[monthIndex0];
   const todayKey = getTodayDateKey();
@@ -50,7 +54,10 @@ export function MonthMiniCard({
     e.preventDefault();
     if (!draft.trim()) return;
     const ok = await onAddMilestone(monthKey, draft);
-    if (ok) setDraft("");
+    if (ok) {
+      setDraft("");
+      milestoneInputRef.current?.blur();
+    }
   }
 
   return (
@@ -201,10 +208,11 @@ export function MonthMiniCard({
 
         <form onSubmit={handleAdd} className="mt-2 flex items-center gap-1.5">
           <input
+            ref={milestoneInputRef}
             type="text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Add milestone or exam…"
+            placeholder="Add milestone or exam… (Enter)"
             className="min-w-0 flex-1 border-b bg-transparent py-1 text-xs focus:outline-none"
             style={{
               borderColor: "var(--paper-rule)",
@@ -228,20 +236,42 @@ export function MonthMiniCard({
       </div>
 
       {/* Monthly Theme / Mindset Note */}
-      <input
-        type="text"
-        value={themeValue}
-        onChange={(e) => onThemeChange(monthKey, e.target.value)}
-        onBlur={() => onThemeBlur(monthKey)}
-        placeholder="Monthly theme / mindset…"
-        aria-label={`${monthName} theme note`}
-        className="w-full rounded border px-2.5 py-1.5 text-xs italic focus:outline-none"
-        style={{
-          backgroundColor: "var(--paper-surface)",
-          borderColor: "var(--paper-rule)",
-          color: "var(--ink-secondary)",
-        }}
-      />
+      <div>
+        <AutoGrowTextarea
+          rows={1}
+          value={themeValue}
+          onChange={(e) => onThemeChange(monthKey, e.target.value)}
+          onEnterSave={() => onThemeSave(monthKey)}
+          placeholder="Monthly theme / mindset… (Enter to save)"
+          aria-label={`${monthName} theme note`}
+          className="w-full rounded border px-2.5 py-1.5 text-xs italic focus:outline-none"
+          style={{
+            backgroundColor: "var(--paper-surface)",
+            borderColor:
+              themeState === "unsaved"
+                ? "var(--ink-accent)"
+                : "var(--paper-rule)",
+            color: "var(--ink-secondary)",
+          }}
+        />
+        {themeState !== "idle" && (
+          <p
+            className="mt-0.5 text-right font-mono text-[10px]"
+            style={{
+              color:
+                themeState === "unsaved"
+                  ? "var(--ink-accent)"
+                  : "var(--ink-muted)",
+            }}
+          >
+            {themeState === "unsaved"
+              ? "Unsaved · press Enter"
+              : themeState === "saving"
+                ? "Saving…"
+                : "Saved"}
+          </p>
+        )}
+      </div>
     </article>
   );
 }

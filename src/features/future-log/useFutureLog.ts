@@ -17,30 +17,29 @@ export function useFutureLog(year: number) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [metaList, setMetaList] = useState<MonthlyMeta[]>([]);
   const [themeDrafts, setThemeDrafts] = useState<Record<string, string>>({});
+  const [themeStates, setThemeStates] = useState<
+    Record<string, "idle" | "unsaved" | "saving" | "saved">
+  >({});
   const [loading, setLoading] = useState(true);
 
-  const pendingTimersRef = useRef<
-    Map<string, { timer: ReturnType<typeof setTimeout>; value: string }>
-  >(new Map());
+  const dirtyMonthsRef = useRef<Set<string>>(new Set());
+  const themeDraftsRef = useRef(themeDrafts);
+  themeDraftsRef.current = themeDrafts;
   const activeYearRef = useRef(year);
   activeYearRef.current = year;
 
-  const flushMonthTheme = useCallback(async (monthKey: string) => {
-    const pending = pendingTimersRef.current.get(monthKey);
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    pendingTimersRef.current.delete(monthKey);
+  const saveMonthTheme = useCallback(async (monthKey: string) => {
+    const valueToSave = themeDraftsRef.current[monthKey] ?? "";
+    setThemeStates((prev) => ({ ...prev, [monthKey]: "saving" }));
     try {
-      await upsertMonthlyMeta(monthKey, { future_theme: pending.value });
+      await upsertMonthlyMeta(monthKey, { future_theme: valueToSave });
+      dirtyMonthsRef.current.delete(monthKey);
+      setThemeStates((prev) => ({ ...prev, [monthKey]: "saved" }));
     } catch (err) {
       console.error(`Failed to save future_theme for ${monthKey}:`, err);
+      setThemeStates((prev) => ({ ...prev, [monthKey]: "unsaved" }));
     }
   }, []);
-
-  const flushAllPendingThemes = useCallback(async () => {
-    const keys = Array.from(pendingTimersRef.current.keys());
-    await Promise.all(keys.map((k) => flushMonthTheme(k)));
-  }, [flushMonthTheme]);
 
   const loadYear = useCallback(async (targetYear: number) => {
     try {
@@ -56,7 +55,7 @@ export function useFutureLog(year: number) {
       setThemeDrafts((prev) => {
         const next: Record<string, string> = {};
         for (const m of loadedMeta) {
-          if (pendingTimersRef.current.has(m.month_key)) {
+          if (dirtyMonthsRef.current.has(m.month_key)) {
             next[m.month_key] = prev[m.month_key] ?? m.future_theme;
           } else {
             next[m.month_key] = m.future_theme;
@@ -74,12 +73,11 @@ export function useFutureLog(year: number) {
   }, []);
 
   useEffect(() => {
+    dirtyMonthsRef.current.clear();
+    setThemeStates({});
     setLoading(true);
     void loadYear(year);
-    return () => {
-      void flushAllPendingThemes();
-    };
-  }, [year, loadYear, flushAllPendingThemes]);
+  }, [year, loadYear]);
 
   useDbSubscription(["entries", "monthly_meta"], () => {
     void loadYear(activeYearRef.current);
@@ -140,27 +138,23 @@ export function useFutureLog(year: number) {
 
   const handleThemeChange = useCallback(
     (monthKey: string, nextValue: string) => {
+      dirtyMonthsRef.current.add(monthKey);
       setThemeDrafts((prev) => ({ ...prev, [monthKey]: nextValue }));
-      const existing = pendingTimersRef.current.get(monthKey);
-      if (existing) clearTimeout(existing.timer);
-
-      const timer = setTimeout(() => {
-        void flushMonthTheme(monthKey);
-      }, 400);
-      pendingTimersRef.current.set(monthKey, { timer, value: nextValue });
+      setThemeStates((prev) => ({ ...prev, [monthKey]: "unsaved" }));
     },
-    [flushMonthTheme]
+    []
   );
 
   return {
     entriesByMonth,
     metaByMonth,
     themeDrafts,
+    themeStates,
     loading,
     addMilestone,
     toggleMilestone,
     removeMilestone,
     handleThemeChange,
-    flushMonthTheme,
+    saveMonthTheme,
   };
 }

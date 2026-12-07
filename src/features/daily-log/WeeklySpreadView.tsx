@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { DayScoreValue } from "../../db/types";
+import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
 import { getTodayDateKey } from "../../shared/dateUtils";
 import { calculateDayScore } from "../../shared/dayScore";
 import { formatTimeRange } from "../../shared/timeParser";
@@ -29,6 +30,8 @@ export function WeeklySpreadView({
     entriesByDate,
     statsByDate,
     weeklyGoals,
+    wndDrafts,
+    wndStateByDate,
     reviewDrafts,
     reviewSaveState,
     loading,
@@ -37,12 +40,15 @@ export function WeeklySpreadView({
     toggleEntry,
     deleteEntry,
     handleReviewChange,
-    handleReviewBlur,
+    saveReviewField,
+    handleDayWndChange,
+    saveDayWnd,
   } = useWeeklySpread(selectedDate);
 
   const [addingDateKey, setAddingDateKey] = useState<string | null>(null);
   const [dayDraft, setDayDraft] = useState("");
   const [goalDraft, setGoalDraft] = useState("");
+  const goalInputRef = useRef<HTMLInputElement>(null);
   const todayKey = getTodayDateKey();
 
   async function submitDayEntry(dateKey: string, e: React.FormEvent) {
@@ -59,7 +65,10 @@ export function WeeklySpreadView({
     e.preventDefault();
     if (!goalDraft.trim()) return;
     const ok = await addWeeklyGoal(goalDraft);
-    if (ok) setGoalDraft("");
+    if (ok) {
+      setGoalDraft("");
+      goalInputRef.current?.blur();
+    }
   }
 
   return (
@@ -268,18 +277,57 @@ export function WeeklySpreadView({
                 </ul>
               </div>
 
-              {/* Bottom WND Snippet */}
-              {stat?.wndNote?.trim() && (
-                <p
-                  className="mt-2 border-t pt-1.5 text-[11px] italic"
+              {/* Interactive WNDT inside Weekly Day Box (Auto-expands, saves on Enter) */}
+              <div
+                className="mt-2.5 border-t pt-2"
+                style={{ borderColor: "var(--paper-rule)" }}
+              >
+                <div className="mb-1 flex items-center justify-between">
+                  <span
+                    className="font-mono text-[10px] tracking-wide uppercase"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    WNDT
+                  </span>
+                  {(wndStateByDate[day.dateKey] ?? "idle") !== "idle" && (
+                    <span
+                      className="font-mono text-[10px]"
+                      style={{
+                        color:
+                          wndStateByDate[day.dateKey] === "unsaved"
+                            ? "var(--ink-accent)"
+                            : "var(--ink-muted)",
+                      }}
+                    >
+                      {wndStateByDate[day.dateKey] === "unsaved"
+                        ? "Enter to save"
+                        : wndStateByDate[day.dateKey] === "saving"
+                          ? "Saving…"
+                          : "Saved"}
+                    </span>
+                  )}
+                </div>
+                <AutoGrowTextarea
+                  rows={1}
+                  value={wndDrafts[day.dateKey] ?? ""}
+                  onChange={(e) =>
+                    handleDayWndChange(day.dateKey, e.target.value)
+                  }
+                  onEnterSave={() => saveDayWnd(day.dateKey)}
+                  placeholder="Why not done today… (Enter)"
+                  aria-label={`Why Not Done Today for ${day.dateKey}`}
+                  className="w-full rounded border px-2 py-1 text-[11px] leading-snug italic focus:ring-1 focus:outline-none"
                   style={{
-                    borderColor: "var(--paper-rule)",
-                    color: "var(--ink-muted)",
+                    backgroundColor: "var(--paper-surface)",
+                    borderColor:
+                      wndStateByDate[day.dateKey] === "unsaved"
+                        ? "var(--ink-accent)"
+                        : "var(--paper-rule)",
+                    color: "var(--ink-secondary)",
+                    ["--tw-ring-color" as string]: "var(--ink-accent)",
                   }}
-                >
-                  WND: {stat.wndNote.split("\n")[0]}
-                </p>
-              )}
+                />
+              </div>
             </section>
           );
         })}
@@ -305,13 +353,20 @@ export function WeeklySpreadView({
               </h2>
               <span
                 className="font-mono text-[10px]"
-                style={{ color: "var(--ink-muted)" }}
+                style={{
+                  color:
+                    reviewSaveState === "unsaved"
+                      ? "var(--ink-accent)"
+                      : "var(--ink-muted)",
+                }}
               >
-                {reviewSaveState === "saving"
-                  ? "Saving…"
-                  : reviewSaveState === "saved"
-                    ? "Saved"
-                    : weekStartDate}
+                {reviewSaveState === "unsaved"
+                  ? "Unsaved · press Enter"
+                  : reviewSaveState === "saving"
+                    ? "Saving…"
+                    : reviewSaveState === "saved"
+                      ? "Saved"
+                      : weekStartDate}
               </span>
             </div>
 
@@ -362,10 +417,11 @@ export function WeeklySpreadView({
 
             <form onSubmit={submitGoal} className="mb-3 flex gap-1">
               <input
+                ref={goalInputRef}
                 type="text"
                 value={goalDraft}
                 onChange={(e) => setGoalDraft(e.target.value)}
-                placeholder="* Add weekly goal…"
+                placeholder="* Add weekly goal… (Enter)"
                 className="min-w-0 flex-1 rounded border px-2 py-1 text-xs focus:outline-none"
                 style={{
                   backgroundColor: "var(--paper-elevated)",
@@ -399,16 +455,16 @@ export function WeeklySpreadView({
               >
                 Achieved
               </label>
-              <textarea
+              <AutoGrowTextarea
                 id="weekly-achieved"
                 rows={2}
                 value={reviewDrafts.achieved_notes}
                 onChange={(e) =>
                   handleReviewChange("achieved_notes", e.target.value)
                 }
-                onBlur={() => handleReviewBlur("achieved_notes")}
-                placeholder="Wins & milestones hit this week…"
-                className="w-full resize-none rounded border px-2 py-1 text-xs focus:outline-none"
+                onEnterSave={() => saveReviewField("achieved_notes")}
+                placeholder="Wins & milestones… (Enter to save)"
+                className="w-full rounded border px-2 py-1 text-xs focus:outline-none"
                 style={{
                   backgroundColor: "var(--paper-elevated)",
                   borderColor: "var(--paper-rule)",
@@ -425,16 +481,16 @@ export function WeeklySpreadView({
               >
                 Missed / Do Better Next Week
               </label>
-              <textarea
+              <AutoGrowTextarea
                 id="weekly-missed"
                 rows={2}
                 value={reviewDrafts.missed_next_week_notes}
                 onChange={(e) =>
                   handleReviewChange("missed_next_week_notes", e.target.value)
                 }
-                onBlur={() => handleReviewBlur("missed_next_week_notes")}
-                placeholder="Adjustments for next week…"
-                className="w-full resize-none rounded border px-2 py-1 text-xs focus:outline-none"
+                onEnterSave={() => saveReviewField("missed_next_week_notes")}
+                placeholder="Adjustments for next week… (Enter to save)"
+                className="w-full rounded border px-2 py-1 text-xs focus:outline-none"
                 style={{
                   backgroundColor: "var(--paper-elevated)",
                   borderColor: "var(--paper-rule)",

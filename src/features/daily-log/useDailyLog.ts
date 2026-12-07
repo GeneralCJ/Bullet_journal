@@ -31,38 +31,34 @@ export function useDailyLog(logDate: string, collections: Collection[]) {
   const [unfinishedTasks, setUnfinishedTasks] = useState<Entry[]>([]);
   const [dayLog, setDayLog] = useState<DayLog | null>(null);
   const [wndDraft, setWndDraft] = useState("");
-  const [wndSaveState, setWndSaveState] = useState<"idle" | "saving" | "saved">(
-    "idle"
-  );
+  const [wndSaveState, setWndSaveState] = useState<
+    "idle" | "unsaved" | "saving" | "saved"
+  >("idle");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const pendingWndRef = useRef<{ date: string; note: string } | null>(null);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeDateRef = useRef(logDate);
   activeDateRef.current = logDate;
+  const wndDirtyRef = useRef(false);
+  const wndDraftRef = useRef(wndDraft);
+  wndDraftRef.current = wndDraft;
 
-  const flushWndSave = useCallback(async () => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    const pending = pendingWndRef.current;
-    if (!pending) return;
-
-    pendingWndRef.current = null;
+  const saveWndNote = useCallback(async () => {
+    const targetDate = activeDateRef.current;
+    const noteToSave = wndDraftRef.current;
     setWndSaveState("saving");
     try {
-      const saved = await upsertWndNote(pending.date, pending.note);
-      if (activeDateRef.current === pending.date) {
+      const saved = await upsertWndNote(targetDate, noteToSave);
+      if (activeDateRef.current === targetDate) {
+        wndDirtyRef.current = false;
         setDayLog(saved);
         setWndSaveState("saved");
       }
     } catch (err) {
       console.error("Failed to save WND note:", err);
-      if (activeDateRef.current === pending.date) {
+      if (activeDateRef.current === targetDate) {
         setError("Could not save WND reflection note.");
-        setWndSaveState("idle");
+        setWndSaveState("unsaved");
       }
     }
   }, []);
@@ -83,7 +79,7 @@ export function useDailyLog(logDate: string, collections: Collection[]) {
       setDayLog(loadedDayLog);
       setUnfinishedTasks(loadedUnfinished);
 
-      if (!pendingWndRef.current || pendingWndRef.current.date !== targetDate) {
+      if (!wndDirtyRef.current) {
         setWndDraft(loadedDayLog?.wnd_note ?? "");
         setWndSaveState("idle");
       }
@@ -104,14 +100,11 @@ export function useDailyLog(logDate: string, collections: Collection[]) {
   }, []);
 
   useEffect(() => {
+    wndDirtyRef.current = false;
     setLoading(true);
     setWndSaveState("idle");
     void fetchDailyData(logDate);
-
-    return () => {
-      void flushWndSave();
-    };
-  }, [logDate, fetchDailyData, flushWndSave]);
+  }, [logDate, fetchDailyData]);
 
   useDbSubscription(["entries", "day_logs", "collections"], () => {
     void fetchDailyData(activeDateRef.current);
@@ -316,21 +309,11 @@ export function useDailyLog(logDate: string, collections: Collection[]) {
     [logDate]
   );
 
-  const handleWndChange = useCallback(
-    (nextNote: string) => {
-      setWndDraft(nextNote);
-      setWndSaveState("saving");
-      pendingWndRef.current = { date: logDate, note: nextNote };
-
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      debounceTimerRef.current = setTimeout(() => {
-        void flushWndSave();
-      }, 400);
-    },
-    [flushWndSave, logDate]
-  );
+  const handleWndChange = useCallback((nextNote: string) => {
+    setWndDraft(nextNote);
+    wndDirtyRef.current = true;
+    setWndSaveState("unsaved");
+  }, []);
 
   return {
     entries,
@@ -350,6 +333,6 @@ export function useDailyLog(logDate: string, collections: Collection[]) {
     dropUnfinishedTask,
     setOverrideScore,
     handleWndChange,
-    flushWndSave,
+    saveWndNote,
   };
 }

@@ -42,44 +42,37 @@ export function useMonthlyLog(
     problems_solutions: "",
     recurring_reminders: "",
   });
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
-    "idle"
-  );
+  const [saveState, setSaveState] = useState<
+    "idle" | "unsaved" | "saving" | "saved"
+  >("idle");
   const [loading, setLoading] = useState(true);
 
-  const pendingFieldTimersRef = useRef<
-    Map<string, { timer: ReturnType<typeof setTimeout>; monthKey: string; field: PlanningField; value: string }>
-  >(new Map());
+  const dirtyFieldsRef = useRef<Set<PlanningField>>(new Set());
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
   const activeMonthRef = useRef(monthKey);
   activeMonthRef.current = monthKey;
   const activeRangeRef = useRef(heatmapRange);
   activeRangeRef.current = heatmapRange;
 
-  const flushField = useCallback(async (key: string) => {
-    const pending = pendingFieldTimersRef.current.get(key);
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    pendingFieldTimersRef.current.delete(key);
-
+  const saveField = useCallback(async (field: PlanningField) => {
+    const targetMonth = activeMonthRef.current;
+    const valueToSave = draftsRef.current[field] ?? "";
     setSaveState("saving");
     try {
-      const patch: MonthlyMetaPatch = { [pending.field]: pending.value };
-      await upsertMonthlyMeta(pending.monthKey, patch);
-      if (activeMonthRef.current === pending.monthKey) {
-        setSaveState("saved");
+      const patch: MonthlyMetaPatch = { [field]: valueToSave };
+      await upsertMonthlyMeta(targetMonth, patch);
+      if (activeMonthRef.current === targetMonth) {
+        dirtyFieldsRef.current.delete(field);
+        setSaveState(dirtyFieldsRef.current.size > 0 ? "unsaved" : "saved");
       }
     } catch (err) {
       console.error("Failed to save monthly_meta:", err);
-      if (activeMonthRef.current === pending.monthKey) {
-        setSaveState("idle");
+      if (activeMonthRef.current === targetMonth) {
+        setSaveState("unsaved");
       }
     }
   }, []);
-
-  const flushAllFields = useCallback(async () => {
-    const keys = Array.from(pendingFieldTimersRef.current.keys());
-    await Promise.all(keys.map((k) => flushField(k)));
-  }, [flushField]);
 
   const loadMonthData = useCallback(
     async (targetMonth: string, targetRange: HeatmapRange) => {
@@ -116,8 +109,7 @@ export function useMonthlyLog(
             "recurring_reminders",
           ];
           for (const field of fields) {
-            const pendingKey = `${targetMonth}:${field}`;
-            if (!pendingFieldTimersRef.current.has(pendingKey)) {
+            if (!dirtyFieldsRef.current.has(field)) {
               next[field] = loadedMeta?.[field] ?? "";
             }
           }
@@ -135,14 +127,11 @@ export function useMonthlyLog(
   );
 
   useEffect(() => {
+    dirtyFieldsRef.current.clear();
     setLoading(true);
     setSaveState("idle");
     void loadMonthData(monthKey, heatmapRange);
-
-    return () => {
-      void flushAllFields();
-    };
-  }, [monthKey, heatmapRange, loadMonthData, flushAllFields]);
+  }, [monthKey, heatmapRange, loadMonthData]);
 
   useDbSubscription(
     ["entries", "monthly_meta", "day_logs", "collections"],
@@ -247,32 +236,11 @@ export function useMonthlyLog(
 
   const handleFieldChange = useCallback(
     (field: PlanningField, nextValue: string) => {
+      dirtyFieldsRef.current.add(field);
       setDrafts((prev) => ({ ...prev, [field]: nextValue }));
-      setSaveState("saving");
-
-      const pendingKey = `${monthKey}:${field}`;
-      const existing = pendingFieldTimersRef.current.get(pendingKey);
-      if (existing) clearTimeout(existing.timer);
-
-      const timer = setTimeout(() => {
-        void flushField(pendingKey);
-      }, 400);
-
-      pendingFieldTimersRef.current.set(pendingKey, {
-        timer,
-        monthKey,
-        field,
-        value: nextValue,
-      });
+      setSaveState("unsaved");
     },
-    [flushField, monthKey]
-  );
-
-  const handleFieldBlur = useCallback(
-    (field: PlanningField) => {
-      void flushField(`${monthKey}:${field}`);
-    },
-    [flushField, monthKey]
+    []
   );
 
   return {
@@ -291,6 +259,6 @@ export function useMonthlyLog(
     toggleEntryStatus,
     removeEntry,
     handleFieldChange,
-    handleFieldBlur,
+    saveField,
   };
 }

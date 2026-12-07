@@ -16,12 +16,13 @@ export function FutureLogView({
   const {
     entriesByMonth,
     themeDrafts,
+    themeStates,
     loading,
     addMilestone,
     toggleMilestone,
     removeMilestone,
     handleThemeChange,
-    flushMonthTheme,
+    saveMonthTheme,
   } = useFutureLog(year);
 
   return (
@@ -66,15 +67,14 @@ export function FutureLogView({
                 monthIndex0={monthIndex0}
                 entries={entriesByMonth.get(monthKey) ?? []}
                 themeValue={themeDrafts[monthKey] ?? ""}
+                themeState={themeStates[monthKey] ?? "idle"}
                 onOpenMonth={onOpenMonth}
                 onOpenDate={onOpenDate}
                 onAddMilestone={addMilestone}
                 onToggleMilestone={toggleMilestone}
                 onDeleteMilestone={removeMilestone}
                 onThemeChange={handleThemeChange}
-                onThemeBlur={(mk) => {
-                  void flushMonthTheme(mk);
-                }}
+                onThemeSave={(mk) => saveMonthTheme(mk)}
               />
             );
           })}

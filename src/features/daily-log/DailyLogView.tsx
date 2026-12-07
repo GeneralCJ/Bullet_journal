@@ -54,7 +54,7 @@ export function DailyLogView({
     dropUnfinishedTask,
     setOverrideScore,
     handleWndChange,
-    flushWndSave,
+    saveWndNote,
   } = useDailyLog(selectedDate, collections);
 
   const timedEntries = useMemo(
@@ -305,9 +305,7 @@ export function DailyLogView({
               value={wndDraft}
               saveState={wndSaveState}
               onChange={handleWndChange}
-              onBlur={() => {
-                void flushWndSave();
-              }}
+              onEnterSave={saveWndNote}
             />
           </section>
 

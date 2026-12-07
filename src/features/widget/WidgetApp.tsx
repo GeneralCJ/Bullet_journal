@@ -19,6 +19,7 @@ import {
   parseHHMMToMinutes,
   parseTrackerConfig,
 } from "../../shared/trackerUtils";
+import { handleEnterOnlyKeyDown } from "../../shared/enterSave";
 import { useColourPalette } from "../../shared/useColourPalette";
 import { usePaperTheme } from "../../shared/usePaperTheme";
 import { useWidget } from "./useWidget";
@@ -146,11 +147,8 @@ function CompactHabitRow({
               step="any"
               value={numberDraft}
               onChange={(e) => setNumberDraft(e.target.value)}
-              onBlur={() => {
-                void commitNumber();
-              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
+                handleEnterOnlyKeyDown(e, commitNumber);
               }}
               placeholder="—"
               aria-label={`${tracker.name} value`}
@@ -314,7 +312,7 @@ export function WidgetApp() {
     const ok = await quickAddEntry(quickInput);
     if (ok) {
       setQuickInput("");
-      inputRef.current?.focus();
+      inputRef.current?.blur();
     }
   }
 

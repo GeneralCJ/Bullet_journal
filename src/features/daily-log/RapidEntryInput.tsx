@@ -58,7 +58,7 @@ export function RapidEntryInput({ collections, onAdd }: RapidEntryInputProps) {
     } finally {
       setSubmitting(false);
       requestAnimationFrame(() => {
-        inputRef.current?.focus();
+        inputRef.current?.blur();
       });
     }
   }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDbSubscription } from "../../db/events";
 import {
   getDailyCompletionStatsInRange,
+  upsertWndNote,
   type DailyCompletionStat,
 } from "../../db/repositories/dayLogsRepo";
 import {
@@ -23,6 +24,8 @@ import { parseRapidInput } from "../../shared/timeParser";
 
 type ReviewField = "achieved_notes" | "missed_next_week_notes";
 
+export type WeeklySaveState = "idle" | "unsaved" | "saving" | "saved";
+
 export function useWeeklySpread(selectedDate: string) {
   const weekStartDate = useMemo(
     () => getWeekStartMonday(selectedDate),
@@ -40,54 +43,47 @@ export function useWeeklySpread(selectedDate: string) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [weeklyGoals, setWeeklyGoals] = useState<Entry[]>([]);
   const [dayStats, setDayStats] = useState<DailyCompletionStat[]>([]);
+  const [wndDrafts, setWndDrafts] = useState<Record<string, string>>({});
+  const [wndStateByDate, setWndStateByDate] = useState<
+    Record<string, WeeklySaveState>
+  >({});
   const [reviewDrafts, setReviewDrafts] = useState<Record<ReviewField, string>>({
     achieved_notes: "",
     missed_next_week_notes: "",
   });
-  const [reviewSaveState, setReviewSaveState] = useState<
-    "idle" | "saving" | "saved"
-  >("idle");
+  const [reviewSaveState, setReviewSaveState] =
+    useState<WeeklySaveState>("idle");
   const [loading, setLoading] = useState(true);
 
-  const pendingReviewRef = useRef<
-    Map<
-      string,
-      {
-        timer: ReturnType<typeof setTimeout>;
-        weekStartDate: string;
-        field: ReviewField;
-        value: string;
-      }
-    >
-  >(new Map());
+  const dirtyReviewRef = useRef<Set<ReviewField>>(new Set());
+  const dirtyWndRef = useRef<Set<string>>(new Set());
+  const reviewDraftsRef = useRef(reviewDrafts);
+  reviewDraftsRef.current = reviewDrafts;
+  const wndDraftsRef = useRef(wndDrafts);
+  wndDraftsRef.current = wndDrafts;
   const activeWeekRef = useRef(weekStartDate);
   activeWeekRef.current = weekStartDate;
 
-  const flushReviewField = useCallback(async (pendingKey: string) => {
-    const pending = pendingReviewRef.current.get(pendingKey);
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    pendingReviewRef.current.delete(pendingKey);
-
+  const saveReviewField = useCallback(async (field: ReviewField) => {
+    const targetWeek = activeWeekRef.current;
+    const valueToSave = reviewDraftsRef.current[field] ?? "";
     setReviewSaveState("saving");
     try {
-      const patch: WeeklyReviewPatch = { [pending.field]: pending.value };
-      await upsertWeeklyReview(pending.weekStartDate, patch);
-      if (activeWeekRef.current === pending.weekStartDate) {
-        setReviewSaveState("saved");
+      const patch: WeeklyReviewPatch = { [field]: valueToSave };
+      await upsertWeeklyReview(targetWeek, patch);
+      if (activeWeekRef.current === targetWeek) {
+        dirtyReviewRef.current.delete(field);
+        setReviewSaveState(
+          dirtyReviewRef.current.size > 0 ? "unsaved" : "saved"
+        );
       }
     } catch (err) {
       console.error("Failed to save weekly review:", err);
-      if (activeWeekRef.current === pending.weekStartDate) {
-        setReviewSaveState("idle");
+      if (activeWeekRef.current === targetWeek) {
+        setReviewSaveState("unsaved");
       }
     }
   }, []);
-
-  const flushAllReviewFields = useCallback(async () => {
-    const keys = Array.from(pendingReviewRef.current.keys());
-    await Promise.all(keys.map((k) => flushReviewField(k)));
-  }, [flushReviewField]);
 
   const loadWeek = useCallback(async (start: string, end: string) => {
     try {
@@ -105,13 +101,30 @@ export function useWeeklySpread(selectedDate: string) {
       setWeeklyGoals(loadedGoals);
       setDayStats(loadedStats);
 
+      setWndDrafts((prev) => {
+        const next: Record<string, string> = {};
+        for (const stat of loadedStats) {
+          if (dirtyWndRef.current.has(stat.logDate)) {
+            next[stat.logDate] = prev[stat.logDate] ?? stat.wndNote;
+          } else {
+            next[stat.logDate] = stat.wndNote;
+          }
+        }
+        for (const dirtyKey of dirtyWndRef.current) {
+          if (!(dirtyKey in next) && dirtyKey in prev) {
+            next[dirtyKey] = prev[dirtyKey];
+          }
+        }
+        return next;
+      });
+
       setReviewDrafts((prev) => {
         const next = { ...prev };
         for (const field of [
           "achieved_notes",
           "missed_next_week_notes",
         ] as ReviewField[]) {
-          if (!pendingReviewRef.current.has(`${start}:${field}`)) {
+          if (!dirtyReviewRef.current.has(field)) {
             next[field] = loadedReview?.[field] ?? "";
           }
         }
@@ -127,14 +140,13 @@ export function useWeeklySpread(selectedDate: string) {
   }, []);
 
   useEffect(() => {
+    dirtyReviewRef.current.clear();
+    dirtyWndRef.current.clear();
+    setWndStateByDate({});
     setLoading(true);
     setReviewSaveState("idle");
     void loadWeek(weekStartDate, weekEndDate);
-
-    return () => {
-      void flushAllReviewFields();
-    };
-  }, [weekStartDate, weekEndDate, loadWeek, flushAllReviewFields]);
+  }, [weekStartDate, weekEndDate, loadWeek]);
 
   useDbSubscription(["entries", "day_logs", "weekly_reviews"], () => {
     void loadWeek(
@@ -217,32 +229,37 @@ export function useWeeklySpread(selectedDate: string) {
 
   const handleReviewChange = useCallback(
     (field: ReviewField, value: string) => {
+      dirtyReviewRef.current.add(field);
       setReviewDrafts((prev) => ({ ...prev, [field]: value }));
-      setReviewSaveState("saving");
-
-      const pendingKey = `${weekStartDate}:${field}`;
-      const existing = pendingReviewRef.current.get(pendingKey);
-      if (existing) clearTimeout(existing.timer);
-
-      const timer = setTimeout(() => {
-        void flushReviewField(pendingKey);
-      }, 400);
-
-      pendingReviewRef.current.set(pendingKey, {
-        timer,
-        weekStartDate,
-        field,
-        value,
-      });
+      setReviewSaveState("unsaved");
     },
-    [flushReviewField, weekStartDate]
+    []
   );
 
-  const handleReviewBlur = useCallback(
-    (field: ReviewField) => {
-      void flushReviewField(`${weekStartDate}:${field}`);
+  const handleDayWndChange = useCallback((dateKey: string, value: string) => {
+    dirtyWndRef.current.add(dateKey);
+    setWndDrafts((prev) => ({ ...prev, [dateKey]: value }));
+    setWndStateByDate((prev) => ({ ...prev, [dateKey]: "unsaved" }));
+  }, []);
+
+  const saveDayWnd = useCallback(
+    async (dateKey: string) => {
+      const valueToSave = wndDraftsRef.current[dateKey] ?? "";
+      setWndStateByDate((prev) => ({ ...prev, [dateKey]: "saving" }));
+      try {
+        await upsertWndNote(dateKey, valueToSave);
+        dirtyWndRef.current.delete(dateKey);
+        setWndStateByDate((prev) => ({ ...prev, [dateKey]: "saved" }));
+        await loadWeek(
+          activeWeekRef.current,
+          addDaysToDateKey(activeWeekRef.current, 6)
+        );
+      } catch (err) {
+        console.error("Failed to save WND note from weekly view:", err);
+        setWndStateByDate((prev) => ({ ...prev, [dateKey]: "unsaved" }));
+      }
     },
-    [flushReviewField, weekStartDate]
+    [loadWeek]
   );
 
   return {
@@ -251,6 +268,8 @@ export function useWeeklySpread(selectedDate: string) {
     entriesByDate,
     statsByDate,
     weeklyGoals,
+    wndDrafts,
+    wndStateByDate,
     reviewDrafts,
     reviewSaveState,
     loading,
@@ -259,6 +278,8 @@ export function useWeeklySpread(selectedDate: string) {
     toggleEntry,
     deleteEntry,
     handleReviewChange,
-    handleReviewBlur,
+    saveReviewField,
+    handleDayWndChange,
+    saveDayWnd,
   };
 }

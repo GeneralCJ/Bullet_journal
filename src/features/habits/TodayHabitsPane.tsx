@@ -26,6 +26,8 @@ import {
 } from "../../shared/trackerUtils";
 import { TrackerModal } from "./TrackerModal";
 import { TrackerSheetModal } from "./TrackerSheetModal";
+import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
+import { handleEnterOnlyKeyDown } from "../../shared/enterSave";
 import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { useHabits } from "./useHabits";
 
@@ -373,13 +375,8 @@ function TrackerCard({
               step="any"
               value={numberDraft}
               onChange={(e) => setNumberDraft(e.target.value)}
-              onBlur={() => {
-                void commitNumber();
-              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.currentTarget.blur();
-                }
+                handleEnterOnlyKeyDown(e, commitNumber);
               }}
               placeholder="—"
               aria-label={`${tracker.name} value`}
@@ -515,13 +512,8 @@ function TrackerCard({
                 min={0}
                 value={durationDraft}
                 onChange={(e) => setDurationDraft(e.target.value)}
-                onBlur={() => {
-                  void commitDuration();
-                }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.currentTarget.blur();
-                  }
+                  handleEnterOnlyKeyDown(e, commitDuration);
                 }}
                 placeholder="0"
                 aria-label={`${tracker.name} minutes`}
@@ -598,16 +590,15 @@ function TrackerCard({
                         autoFocus
                         value={editingEventTime}
                         onChange={(e) => setEditingEventTime(e.target.value)}
-                        onBlur={async () => {
-                          await onEditStackEventTime(ev.id, editingEventTime);
-                          setEditingEventId(null);
-                        }}
                         onKeyDown={async (e) => {
                           if (e.key === "Enter") {
+                            e.preventDefault();
                             await onEditStackEventTime(ev.id, editingEventTime);
                             setEditingEventId(null);
+                            e.currentTarget.blur();
                           } else if (e.key === "Escape") {
                             setEditingEventId(null);
+                            e.currentTarget.blur();
                           }
                         }}
                         className="bg-transparent font-mono text-[11px] focus:outline-none"
@@ -648,24 +639,20 @@ function TrackerCard({
       {/* Collapsible Per-Day Observation Note */}
       {noteOpen && (
         <div className="mt-2.5 border-t pt-2" style={{ borderColor: "var(--paper-rule)" }}>
-          <input
-            type="text"
+          <AutoGrowTextarea
+            rows={1}
             value={noteDraft}
             onChange={(e) => setNoteDraft(e.target.value)}
-            onBlur={() => {
-              void commitNote();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.currentTarget.blur();
-              }
-            }}
-            placeholder="Daily observation note (never alters numeric averages)…"
+            onEnterSave={commitNote}
+            placeholder="Daily observation note… (Enter to save)"
             aria-label={`${tracker.name} observation note`}
             className="w-full rounded border px-2.5 py-1 text-xs italic focus:outline-none"
             style={{
               backgroundColor: "var(--paper-bg)",
-              borderColor: "var(--paper-rule)",
+              borderColor:
+                noteDraft !== (log?.note ?? "")
+                  ? "var(--ink-accent)"
+                  : "var(--paper-rule)",
               color: "var(--ink-secondary)",
             }}
           />

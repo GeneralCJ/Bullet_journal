@@ -6,6 +6,7 @@ import {
   getDaysInMonthList,
 } from "../../shared/calendarUtils";
 import { getTodayDateKey } from "../../shared/dateUtils";
+import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
 import { DayQualityHeatmap } from "../../shared/DayQualityHeatmap";
 import { formatTimeRange } from "../../shared/timeParser";
 import { useMonthlyLog } from "./useMonthlyLog";
@@ -39,7 +40,7 @@ export function MonthlyLogView({
     toggleEntryStatus,
     removeEntry,
     handleFieldChange,
-    handleFieldBlur,
+    saveField,
   } = useMonthlyLog(monthKey, collections);
 
   const [addingDateKey, setAddingDateKey] = useState<string | null>(null);
@@ -66,11 +67,15 @@ export function MonthlyLogView({
     }
   }
 
-  async function submitMasterTask(e: React.FormEvent) {
+  async function submitMasterTask(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!taskDraft.trim()) return;
+    const form = e.currentTarget;
     const ok = await addMasterTask(taskDraft, selectedCollectionId);
-    if (ok) setTaskDraft("");
+    if (ok) {
+      setTaskDraft("");
+      (form.querySelector("input") as HTMLInputElement | null)?.blur();
+    }
   }
 
   return (
@@ -97,15 +102,22 @@ export function MonthlyLogView({
           </div>
           <span
             className="font-mono text-xs"
-            style={{ color: "var(--ink-muted)" }}
+            style={{
+              color:
+                saveState === "unsaved"
+                  ? "var(--ink-accent)"
+                  : "var(--ink-muted)",
+            }}
           >
             {loading
               ? "Loading month…"
-              : saveState === "saving"
-                ? "Saving notes…"
-                : saveState === "saved"
-                  ? "Saved"
-                  : ""}
+              : saveState === "unsaved"
+                ? "Unsaved · press Enter"
+                : saveState === "saving"
+                  ? "Saving notes…"
+                  : saveState === "saved"
+                    ? "Saved"
+                    : "Enter to save · Shift+Enter newline"}
           </span>
         </div>
 
@@ -298,16 +310,16 @@ export function MonthlyLogView({
                 >
                   Monthly Focus &amp; Deadlines
                 </label>
-                <textarea
+                <AutoGrowTextarea
                   id="monthly-focus"
-                  rows={3}
+                  rows={2}
                   value={drafts.monthly_focus}
                   onChange={(e) =>
                     handleFieldChange("monthly_focus", e.target.value)
                   }
-                  onBlur={() => handleFieldBlur("monthly_focus")}
-                  placeholder="Top priorities, exams, or career deadlines for this month…"
-                  className="w-full resize-y rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
+                  onEnterSave={() => saveField("monthly_focus")}
+                  placeholder="Top priorities, exams, or career deadlines… (Enter to save)"
+                  className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
                     borderColor: "var(--paper-rule)",
@@ -325,16 +337,16 @@ export function MonthlyLogView({
                 >
                   Problems → Solution
                 </label>
-                <textarea
+                <AutoGrowTextarea
                   id="problems-solutions"
-                  rows={3}
+                  rows={2}
                   value={drafts.problems_solutions}
                   onChange={(e) =>
                     handleFieldChange("problems_solutions", e.target.value)
                   }
-                  onBlur={() => handleFieldBlur("problems_solutions")}
-                  placeholder="Friction noticed -> Concrete fix to try this month…"
-                  className="w-full resize-y rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
+                  onEnterSave={() => saveField("problems_solutions")}
+                  placeholder="Friction noticed -> Concrete fix… (Enter to save)"
+                  className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
                     borderColor: "var(--paper-rule)",
@@ -352,16 +364,16 @@ export function MonthlyLogView({
                 >
                   Recurring Reminders
                 </label>
-                <textarea
+                <AutoGrowTextarea
                   id="recurring-reminders"
                   rows={2}
                   value={drafts.recurring_reminders}
                   onChange={(e) =>
                     handleFieldChange("recurring_reminders", e.target.value)
                   }
-                  onBlur={() => handleFieldBlur("recurring_reminders")}
-                  placeholder="Cold emails, referrals, bill checks, weekly backups…"
-                  className="w-full resize-y rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
+                  onEnterSave={() => saveField("recurring_reminders")}
+                  placeholder="Cold emails, referrals, bill checks… (Enter to save)"
+                  className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
                     borderColor: "var(--paper-rule)",
