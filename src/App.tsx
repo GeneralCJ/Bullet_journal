@@ -1,0 +1,126 @@
+import { useState } from "react";
+import { CollectionsModal } from "./features/collections/CollectionsModal";
+import { useCollections } from "./features/collections/useCollections";
+import { DailyLogView } from "./features/daily-log/DailyLogView";
+import { FutureLogView } from "./features/future-log/FutureLogView";
+import { MonthlyLogView } from "./features/monthly-log/MonthlyLogView";
+import { getMonthKeyFromDate } from "./shared/calendarUtils";
+import { getTodayDateKey } from "./shared/dateUtils";
+import { PaperHeader, type NotebookTab } from "./shared/PaperHeader";
+import { usePaperTheme } from "./shared/usePaperTheme";
+
+export function App() {
+  const initialDate = getTodayDateKey();
+  const [activeTab, setActiveTab] = useState<NotebookTab>("daily");
+  const [selectedDate, setSelectedDate] = useState<string>(initialDate);
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() =>
+    getMonthKeyFromDate(initialDate)
+  );
+  const [selectedYear, setSelectedYear] = useState<number>(() =>
+    Number(initialDate.slice(0, 4))
+  );
+  const [dailyMode, setDailyMode] = useState<"today" | "weekly">("today");
+  const [collectionsModalOpen, setCollectionsModalOpen] = useState(false);
+
+  const { theme, toggleTheme } = usePaperTheme();
+  const {
+    collections,
+    activeCollections,
+    collectionsById,
+    addCollection,
+    renameOrRecolorCollection,
+    deleteCollection,
+  } = useCollections();
+
+  function openMonthInMonthlyLog(monthKey: string) {
+    setSelectedMonthKey(monthKey);
+    setSelectedYear(Number(monthKey.slice(0, 4)));
+    setActiveTab("monthly");
+  }
+
+  function openDateInDailyLog(dateKey: string) {
+    setSelectedDate(dateKey);
+    setSelectedMonthKey(getMonthKeyFromDate(dateKey));
+    setSelectedYear(Number(dateKey.slice(0, 4)));
+    setDailyMode("today");
+    setActiveTab("daily");
+  }
+
+  return (
+    <div
+      className="min-h-screen transition-colors duration-150"
+      style={{
+        backgroundColor: "var(--paper-bg)",
+        color: "var(--ink-primary)",
+      }}
+    >
+      <PaperHeader
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        selectedYear={selectedYear}
+        onSelectYear={setSelectedYear}
+        selectedMonthKey={selectedMonthKey}
+        onSelectMonthKey={(mk) => {
+          setSelectedMonthKey(mk);
+          setSelectedYear(Number(mk.slice(0, 4)));
+        }}
+        selectedDate={selectedDate}
+        onSelectDate={(dk) => {
+          setSelectedDate(dk);
+          setSelectedMonthKey(getMonthKeyFromDate(dk));
+          setSelectedYear(Number(dk.slice(0, 4)));
+        }}
+        dailyMode={dailyMode}
+        theme={theme}
+        onToggleTheme={() => {
+          void toggleTheme();
+        }}
+        onOpenCollections={() => setCollectionsModalOpen(true)}
+        collectionCount={activeCollections.length}
+      />
+
+      {activeTab === "future" && (
+        <FutureLogView
+          year={selectedYear}
+          onOpenMonth={openMonthInMonthlyLog}
+          onOpenDate={openDateInDailyLog}
+        />
+      )}
+
+      {activeTab === "monthly" && (
+        <MonthlyLogView
+          monthKey={selectedMonthKey}
+          collections={collections}
+          collectionsById={collectionsById}
+          onOpenDate={openDateInDailyLog}
+        />
+      )}
+
+      {activeTab === "daily" && (
+        <DailyLogView
+          selectedDate={selectedDate}
+          dailyMode={dailyMode}
+          onChangeDailyMode={setDailyMode}
+          onSelectDate={(dk) => {
+            setSelectedDate(dk);
+            setSelectedMonthKey(getMonthKeyFromDate(dk));
+            setSelectedYear(Number(dk.slice(0, 4)));
+          }}
+          collections={collections}
+          collectionsById={collectionsById}
+        />
+      )}
+
+      <CollectionsModal
+        open={collectionsModalOpen}
+        collections={collections}
+        onClose={() => setCollectionsModalOpen(false)}
+        onAdd={addCollection}
+        onUpdate={renameOrRecolorCollection}
+        onDelete={deleteCollection}
+      />
+    </div>
+  );
+}
+
+export default App;

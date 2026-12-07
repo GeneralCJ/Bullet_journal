@@ -1,0 +1,79 @@
+import { formatMonthKey } from "../../shared/calendarUtils";
+import { MonthMiniCard } from "./MonthMiniCard";
+import { useFutureLog } from "./useFutureLog";
+
+interface FutureLogViewProps {
+  year: number;
+  onOpenMonth: (monthKey: string) => void;
+  onOpenDate: (dateKey: string) => void;
+}
+
+export function FutureLogView({
+  year,
+  onOpenMonth,
+  onOpenDate,
+}: FutureLogViewProps) {
+  const {
+    entriesByMonth,
+    themeDrafts,
+    loading,
+    addMilestone,
+    toggleMilestone,
+    removeMilestone,
+    handleThemeChange,
+    flushMonthTheme,
+  } = useFutureLog(year);
+
+  return (
+    <main className="paper-dots min-h-[calc(100vh-57px)] px-5 py-6">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h1
+              className="font-serif text-2xl font-semibold tracking-tight"
+              style={{ color: "var(--ink-primary)" }}
+            >
+              Future Log · {year}
+            </h1>
+            <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
+              Click any month name to open its Monthly Log, or click a calendar
+              day to jump straight to that Daily Log.
+            </p>
+          </div>
+          {loading && (
+            <span
+              className="font-mono text-xs"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              Loading year…
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 12 }, (_, monthIndex0) => {
+            const monthKey = formatMonthKey(year, monthIndex0);
+            return (
+              <MonthMiniCard
+                key={monthKey}
+                year={year}
+                monthIndex0={monthIndex0}
+                entries={entriesByMonth.get(monthKey) ?? []}
+                themeValue={themeDrafts[monthKey] ?? ""}
+                onOpenMonth={onOpenMonth}
+                onOpenDate={onOpenDate}
+                onAddMilestone={addMilestone}
+                onToggleMilestone={toggleMilestone}
+                onDeleteMilestone={removeMilestone}
+                onThemeChange={handleThemeChange}
+                onThemeBlur={(mk) => {
+                  void flushMonthTheme(mk);
+                }}
+              />
+            );
+          })}
+        </div>
+      </div>
+    </main>
+  );
+}
