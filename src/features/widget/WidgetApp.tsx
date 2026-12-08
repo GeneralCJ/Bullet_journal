@@ -476,8 +476,8 @@ export function WidgetApp() {
             onClick={() => {
               void hideWidget();
             }}
-            title="Hide widget (Alt+Shift+B)"
-            aria-label="Hide widget"
+            title="Close app (Alt+Shift+B toggles widget without quitting)"
+            aria-label="Close"
             className="flex h-6 w-6 items-center justify-center rounded border hover:opacity-80"
             style={{
               backgroundColor: "var(--btn-secondary-bg)",

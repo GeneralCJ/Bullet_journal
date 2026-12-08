@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useDbSubscription } from "../../db/events";
 import { getCollections } from "../../db/repositories/collectionsRepo";
 import { getDayLog, upsertWndNote } from "../../db/repositories/dayLogsRepo";
@@ -38,6 +37,10 @@ import {
 } from "../../shared/widgetPlacement";
 import {
   applyWidgetDockPosition,
+  closeWidgetWindow,
+  consumeAutostartWidgetLaunch,
+  expandToMainFromWidget,
+  hideMainIfVisible,
   WIDGET_CUSTOM_POS_KEY,
   WIDGET_DOCK_KEY,
   WIDGET_PIN_KEY,
@@ -135,7 +138,10 @@ export function useWidget() {
   useEffect(() => {
     let active = true;
     async function initDockPlacement() {
+      let launchedAtStartup = false;
+      const win = getCurrentWindow();
       try {
+        launchedAtStartup = await consumeAutostartWidgetLaunch();
         const [dockRaw, customRaw] = await Promise.all([
           getSetting(WIDGET_DOCK_KEY),
           getSetting(WIDGET_CUSTOM_POS_KEY),
@@ -149,9 +155,21 @@ export function useWidget() {
           moveTimerRef.current = null;
         }
         suppressMoveSaveUntilRef.current = Date.now() + 1000;
-        await applyWidgetDockPosition(getCurrentWindow(), dock, customPos);
+        await applyWidgetDockPosition(win, dock, customPos);
+        if (launchedAtStartup) {
+          await win.setAlwaysOnTop(true);
+          setAlwaysOnTop(true);
+          await setSetting(WIDGET_PIN_KEY, "true");
+        }
       } catch (err) {
         console.error("Failed to initialize widget placement:", err);
+      } finally {
+        if (launchedAtStartup && active) {
+          await win.unminimize().catch(() => {});
+          await win.show().catch(() => {});
+          await win.setFocus().catch(() => {});
+          await hideMainIfVisible();
+        }
       }
     }
     void initDockPlacement();
@@ -377,6 +395,7 @@ export function useWidget() {
         setSetting(WIDGET_DOCK_KEY, dock),
         setSetting(WIDGET_PIN_KEY, "true"),
       ]);
+      await hideMainIfVisible();
     } catch (err) {
       console.error("Failed to snap widget dock position:", err);
     }
@@ -410,24 +429,11 @@ export function useWidget() {
   }, []);
 
   const expandToMain = useCallback(async () => {
-    try {
-      const mainWindow = await WebviewWindow.getByLabel("main");
-      if (mainWindow) {
-        await mainWindow.show();
-        await mainWindow.unminimize();
-        await mainWindow.setFocus();
-      }
-    } catch (err) {
-      console.error("Failed to open main window:", err);
-    }
+    await expandToMainFromWidget();
   }, []);
 
   const hideWidget = useCallback(async () => {
-    try {
-      await getCurrentWindow().hide();
-    } catch (err) {
-      console.error("Failed to hide widget window:", err);
-    }
+    await closeWidgetWindow();
   }, []);
 
   return {

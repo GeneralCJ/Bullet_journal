@@ -1,9 +1,11 @@
+import { invoke } from "@tauri-apps/api/core";
 import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
 import { emit } from "@tauri-apps/api/event";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   availableMonitors,
   currentMonitor,
+  getCurrentWindow,
   primaryMonitor,
   type Monitor,
   type Window,
@@ -111,9 +113,58 @@ export async function togglePinnedWidgetFromMain(): Promise<boolean> {
     await setSetting(WIDGET_PIN_KEY, "true");
     await widget.show();
     await widget.setFocus();
+
+    const mainWin = await WebviewWindow.getByLabel("main");
+    if (mainWin) {
+      await mainWin.hide();
+    }
     return true;
   } catch (err) {
     console.error("Failed to toggle pinned widget from main window:", err);
+    return false;
+  }
+}
+
+export async function hideMainIfVisible(): Promise<void> {
+  try {
+    const mainWin = await WebviewWindow.getByLabel("main");
+    if (mainWin && (await mainWin.isVisible())) {
+      await mainWin.hide();
+    }
+  } catch (err) {
+    console.error("Failed to hide main window:", err);
+  }
+}
+
+export async function expandToMainFromWidget(): Promise<void> {
+  try {
+    const mainWindow = await WebviewWindow.getByLabel("main");
+    if (mainWindow) {
+      await mainWindow.show();
+      await mainWindow.unminimize();
+      await mainWindow.setFocus();
+    }
+    await getCurrentWindow().hide();
+  } catch (err) {
+    console.error("Failed to open main window:", err);
+  }
+}
+
+export async function closeWidgetWindow(): Promise<void> {
+  try {
+    await invoke("close_widget_or_quit");
+  } catch (err) {
+    console.error("Failed to invoke close_widget_or_quit:", err);
+    await getCurrentWindow()
+      .hide()
+      .catch(() => {});
+  }
+}
+
+export async function consumeAutostartWidgetLaunch(): Promise<boolean> {
+  try {
+    return await invoke<boolean>("consume_autostart_widget_launch");
+  } catch {
     return false;
   }
 }
