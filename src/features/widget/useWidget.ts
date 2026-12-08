@@ -49,6 +49,15 @@ import {
 
 export type WidgetWndSaveState = "idle" | "unsaved" | "saving" | "saved";
 
+let autostartLaunchCheckPromise: Promise<boolean> | null = null;
+
+function getAutostartLaunchFlag(): Promise<boolean> {
+  if (!autostartLaunchCheckPromise) {
+    autostartLaunchCheckPromise = consumeAutostartWidgetLaunch();
+  }
+  return autostartLaunchCheckPromise;
+}
+
 export function useWidget() {
   const [todayDate, setTodayDate] = useState<string>(() => getTodayDateKey());
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -141,7 +150,7 @@ export function useWidget() {
       let launchedAtStartup = false;
       const win = getCurrentWindow();
       try {
-        launchedAtStartup = await consumeAutostartWidgetLaunch();
+        launchedAtStartup = await getAutostartLaunchFlag();
         const [dockRaw, customRaw] = await Promise.all([
           getSetting(WIDGET_DOCK_KEY),
           getSetting(WIDGET_CUSTOM_POS_KEY),

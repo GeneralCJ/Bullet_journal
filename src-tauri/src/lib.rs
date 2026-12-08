@@ -48,6 +48,10 @@ fn should_hide_main_instead_of_close(widget_visible: bool) -> bool {
     widget_visible
 }
 
+fn should_exit_on_main_close(widget_visible: bool) -> bool {
+    !widget_visible
+}
+
 #[cfg(desktop)]
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(widget) = app.get_webview_window("widget") {
@@ -159,6 +163,9 @@ pub fn run() {
                     if should_hide_main_instead_of_close(widget_visible) {
                         api.prevent_close();
                         let _ = window.hide();
+                    } else if should_exit_on_main_close(widget_visible) {
+                        api.prevent_close();
+                        window.app_handle().exit(0);
                     }
                 }
             }
@@ -242,7 +249,8 @@ pub fn run() {
 #[cfg(all(test, desktop))]
 mod tests {
     use super::{
-        is_autostart_args, should_hide_main_instead_of_close, should_quit_on_widget_close,
+        is_autostart_args, should_exit_on_main_close, should_hide_main_instead_of_close,
+        should_quit_on_widget_close,
     };
 
     #[test]
@@ -265,5 +273,11 @@ mod tests {
     fn hides_main_instead_of_closing_when_widget_visible() {
         assert!(should_hide_main_instead_of_close(true));
         assert!(!should_hide_main_instead_of_close(false));
+    }
+
+    #[test]
+    fn exits_when_main_closes_with_widget_hidden() {
+        assert!(should_exit_on_main_close(false));
+        assert!(!should_exit_on_main_close(true));
     }
 }

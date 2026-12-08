@@ -142,9 +142,11 @@ export async function expandToMainFromWidget(): Promise<void> {
     if (mainWindow) {
       await mainWindow.show();
       await mainWindow.unminimize();
-      await mainWindow.setFocus();
     }
     await getCurrentWindow().hide();
+    if (mainWindow) {
+      await mainWindow.setFocus();
+    }
   } catch (err) {
     console.error("Failed to open main window:", err);
   }

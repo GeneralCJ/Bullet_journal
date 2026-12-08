@@ -134,6 +134,9 @@ describe("widgetWindowActions", () => {
     expect(mainWin.unminimize).toHaveBeenCalled();
     expect(mainWin.setFocus).toHaveBeenCalled();
     expect(currentWidget.hide).toHaveBeenCalled();
+    expect(
+      currentWidget.hide.mock.invocationCallOrder[0]
+    ).toBeLessThan(mainWin.setFocus.mock.invocationCallOrder[0]);
   });
 
   it("hides main window only when visible in hideMainIfVisible", async () => {
