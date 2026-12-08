@@ -21,6 +21,9 @@
     "sql:allow-select",
     "dialog:default",
     "global-shortcut:default",
-    "opener:default"
+    "opener:default",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled"
   ]
 }

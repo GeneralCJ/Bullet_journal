@@ -1,5 +1,6 @@
 mod backup;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_sql::{Migration, MigrationKind};
 
@@ -10,6 +11,67 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 #[cfg(desktop)]
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
+const AUTOSTART_ARG: &str = "--autostart";
+
+struct AutostartState {
+    widget_launch_pending: AtomicBool,
+}
+
+#[tauri::command]
+fn consume_autostart_widget_launch(state: tauri::State<'_, AutostartState>) -> bool {
+    state.widget_launch_pending.swap(false, Ordering::AcqRel)
+}
+
+#[tauri::command]
+fn close_widget_or_quit(app: tauri::AppHandle) {
+    let main_visible = app
+        .get_webview_window("main")
+        .and_then(|win| win.is_visible().ok())
+        .unwrap_or(false);
+
+    if should_quit_on_widget_close(main_visible) {
+        app.exit(0);
+    } else if let Some(widget) = app.get_webview_window("widget") {
+        let _ = widget.hide();
+    }
+}
+
+fn is_autostart_args(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == AUTOSTART_ARG)
+}
+
+fn should_quit_on_widget_close(main_visible: bool) -> bool {
+    !main_visible
+}
+
+fn should_hide_main_instead_of_close(widget_visible: bool) -> bool {
+    widget_visible
+}
+
+#[cfg(desktop)]
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(widget) = app.get_webview_window("widget") {
+        let _ = widget.hide();
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.unminimize();
+        let _ = main.set_focus();
+    }
+}
+
+#[cfg(desktop)]
+fn show_widget_window(app: &tauri::AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.hide();
+    }
+    if let Some(widget) = app.get_webview_window("widget") {
+        let _ = widget.unminimize();
+        let _ = widget.show();
+        let _ = widget.set_focus();
+    }
+}
+
 #[cfg(desktop)]
 fn toggle_widget_from_tray(app: &tauri::AppHandle) {
     if let Some(widget) = app.get_webview_window("widget") {
@@ -17,9 +79,7 @@ fn toggle_widget_from_tray(app: &tauri::AppHandle) {
         if is_visible {
             let _ = widget.hide();
         } else {
-            let _ = widget.show();
-            let _ = widget.unminimize();
-            let _ = widget.set_focus();
+            show_widget_window(app);
         }
     }
 }
@@ -29,30 +89,19 @@ fn toggle_widget_from_shortcut(app: &tauri::AppHandle) {
     if let Some(widget) = app.get_webview_window("widget") {
         let is_visible = widget.is_visible().unwrap_or(false);
         let is_focused = widget.is_focused().unwrap_or(false);
-        if !is_visible {
-            let _ = widget.show();
-            let _ = widget.unminimize();
-            let _ = widget.set_focus();
-        } else if is_focused {
-            let _ = widget.hide();
+        if !is_visible || !is_focused {
+            show_widget_window(app);
         } else {
-            let _ = widget.unminimize();
-            let _ = widget.set_focus();
+            let _ = widget.hide();
         }
-    }
-}
-
-#[cfg(desktop)]
-fn show_main_window(app: &tauri::AppHandle) {
-    if let Some(main) = app.get_webview_window("main") {
-        let _ = main.show();
-        let _ = main.unminimize();
-        let _ = main.set_focus();
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let args: Vec<String> = std::env::args().collect();
+    let launched_at_startup = is_autostart_args(&args);
+
     let migrations = vec![Migration {
         version: 1,
         description: "create_initial_sync_ready_schema",
@@ -60,7 +109,29 @@ pub fn run() {
         kind: MigrationKind::Up,
     }];
 
-    let mut builder = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+
+    #[cfg(desktop)]
+    {
+        builder = builder
+            .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+                if is_autostart_args(&argv) {
+                    show_widget_window(app);
+                } else {
+                    show_main_window(app);
+                }
+            }))
+            .plugin(
+                tauri_plugin_autostart::Builder::new()
+                    .args([AUTOSTART_ARG])
+                    .build(),
+            );
+    }
+
+    builder = builder
+        .manage(AutostartState {
+            widget_launch_pending: AtomicBool::new(launched_at_startup),
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
@@ -71,12 +142,24 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             backup::export_database_snapshot,
             backup::restore_database_snapshot,
+            consume_autostart_widget_launch,
+            close_widget_or_quit,
         ])
         .on_window_event(|window, event| {
-            if window.label() == "widget" {
-                if let WindowEvent::CloseRequested { api, .. } = event {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "widget" {
                     api.prevent_close();
-                    let _ = window.hide();
+                    close_widget_or_quit(window.app_handle().clone());
+                } else if window.label() == "main" {
+                    let widget_visible = window
+                        .app_handle()
+                        .get_webview_window("widget")
+                        .and_then(|win| win.is_visible().ok())
+                        .unwrap_or(false);
+                    if should_hide_main_instead_of_close(widget_visible) {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
                 }
             }
         });
@@ -143,6 +226,10 @@ pub fn run() {
                     );
                 }
 
+                if !launched_at_startup {
+                    show_main_window(app.handle());
+                }
+
                 Ok(())
             });
     }
@@ -150,4 +237,33 @@ pub fn run() {
     builder
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(all(test, desktop))]
+mod tests {
+    use super::{
+        is_autostart_args, should_hide_main_instead_of_close, should_quit_on_widget_close,
+    };
+
+    #[test]
+    fn detects_autostart_flag_in_cli_args() {
+        assert!(!is_autostart_args(&[]));
+        assert!(!is_autostart_args(&["bujo.exe".to_string()]));
+        assert!(is_autostart_args(&[
+            "bujo.exe".to_string(),
+            "--autostart".to_string()
+        ]));
+    }
+
+    #[test]
+    fn quits_when_widget_closes_with_main_hidden() {
+        assert!(should_quit_on_widget_close(false));
+        assert!(!should_quit_on_widget_close(true));
+    }
+
+    #[test]
+    fn hides_main_instead_of_closing_when_widget_visible() {
+        assert!(should_hide_main_instead_of_close(true));
+        assert!(!should_hide_main_instead_of_close(false));
+    }
 }
