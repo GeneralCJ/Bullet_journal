@@ -8,6 +8,7 @@ import {
   Moon,
   Palette,
   Pin,
+  Power,
   Sun,
   Tag,
 } from "lucide-react";
@@ -56,6 +57,10 @@ interface PaperHeaderProps {
   onSelectPalette?: (id: WadaPaletteId) => void;
   widgetPinned?: boolean;
   onTogglePinnedWidget?: () => void;
+  autostartEnabled?: boolean;
+  autostartBusy?: boolean;
+  autostartError?: string | null;
+  onToggleAutostart?: () => void;
   onOpenCollections: () => void;
   collectionCount: number;
   backup: HeaderBackupProps;
@@ -79,6 +84,10 @@ export function PaperHeader({
   onSelectPalette,
   widgetPinned = false,
   onTogglePinnedWidget,
+  autostartEnabled = false,
+  autostartBusy = false,
+  autostartError = null,
+  onToggleAutostart,
   onOpenCollections,
   collectionCount,
   backup,
@@ -364,7 +373,7 @@ export function PaperHeader({
               title={
                 widgetPinned
                   ? "Hide pinned desktop panel (Alt+Shift+B)"
-                  : "Pin Today's Tasks & WNDT panel onto desktop (Left / anywhere)"
+                  : "Pin Today's Tasks & WNDT panel onto desktop (hides main window)"
               }
               className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-opacity hover:opacity-90"
               style={{
@@ -383,6 +392,48 @@ export function PaperHeader({
               <span className="hidden sm:inline">
                 {widgetPinned ? "Pinned" : "Pin Left"}
               </span>
+            </button>
+          )}
+
+          {onToggleAutostart && (
+            <button
+              type="button"
+              disabled={autostartBusy}
+              onClick={onToggleAutostart}
+              aria-pressed={autostartEnabled}
+              title={
+                autostartError
+                  ? `Startup error: ${autostartError}`
+                  : autostartEnabled
+                    ? "Opens pinned panel automatically on PC/Mac startup (click to turn off)"
+                    : "Launch pinned panel automatically on PC/Mac startup (click to turn on)"
+              }
+              className="flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
+              style={{
+                backgroundColor: autostartEnabled
+                  ? "var(--btn-secondary-bg)"
+                  : "var(--paper-elevated)",
+                borderColor: autostartError
+                  ? "var(--ink-red-deep)"
+                  : autostartEnabled
+                    ? "var(--ink-green-deep)"
+                    : "var(--paper-rule)",
+                color: autostartError
+                  ? "var(--ink-red-deep)"
+                  : autostartEnabled
+                    ? "var(--btn-secondary-fg)"
+                    : "var(--ink-muted)",
+              }}
+            >
+              <Power className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Startup</span>
+              {autostartEnabled && (
+                <span
+                  aria-label="Startup launch enabled"
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: "var(--ink-green-deep)" }}
+                />
+              )}
             </button>
           )}
 

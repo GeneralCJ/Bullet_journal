@@ -15,6 +15,13 @@ import { useColourPalette } from "./shared/useColourPalette";
 import { useEndpaperSetting } from "./shared/useEndpaperSetting";
 import { usePaperTheme } from "./shared/usePaperTheme";
 import {
+  getAutostartEnabled,
+  respondToAutostartPrompt,
+  shouldPromptForAutostart,
+  toggleAutostart,
+} from "./shared/autostartActions";
+import { StartupPromptModal } from "./shared/StartupPromptModal";
+import {
   getWidgetVisibility,
   togglePinnedWidgetFromMain,
 } from "./shared/widgetWindowActions";
@@ -52,6 +59,10 @@ export function App() {
   const { showMotif, toggleMotif } = useEndpaperSetting();
   const { paletteId, selectPalette } = useColourPalette();
   const [widgetPinned, setWidgetPinned] = useState(false);
+  const [autostartEnabled, setAutostartEnabled] = useState(false);
+  const [autostartBusy, setAutostartBusy] = useState(false);
+  const [autostartError, setAutostartError] = useState<string | null>(null);
+  const [startupPromptOpen, setStartupPromptOpen] = useState(false);
   const backup = useBackup();
 
   useEffect(() => {
@@ -62,6 +73,46 @@ export function App() {
     window.addEventListener("focus", syncVisibility);
     return () => window.removeEventListener("focus", syncVisibility);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function initAutostart() {
+      const [enabled, promptNeeded] = await Promise.all([
+        getAutostartEnabled(),
+        shouldPromptForAutostart(),
+      ]);
+      if (!active) return;
+      setAutostartEnabled(enabled);
+      if (promptNeeded) {
+        setStartupPromptOpen(true);
+      }
+    }
+    void initAutostart();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleStartupPromptResponse(accept: boolean) {
+    setAutostartBusy(true);
+    setAutostartError(null);
+    const result = await respondToAutostartPrompt(accept);
+    setAutostartEnabled(result.enabled);
+    setAutostartError(result.error);
+    setAutostartBusy(false);
+    if (!result.error || !accept) {
+      setStartupPromptOpen(false);
+    }
+  }
+
+  async function handleToggleAutostart() {
+    setAutostartBusy(true);
+    setAutostartError(null);
+    const result = await toggleAutostart(!autostartEnabled);
+    setAutostartEnabled(result.enabled);
+    setAutostartError(result.error);
+    setAutostartBusy(false);
+  }
   const {
     collections,
     activeCollections,
@@ -132,6 +183,12 @@ export function App() {
         widgetPinned={widgetPinned}
         onTogglePinnedWidget={() => {
           void togglePinnedWidgetFromMain().then(setWidgetPinned);
+        }}
+        autostartEnabled={autostartEnabled}
+        autostartBusy={autostartBusy}
+        autostartError={autostartError}
+        onToggleAutostart={() => {
+          void handleToggleAutostart();
         }}
         onOpenCollections={() => setCollectionsModalOpen(true)}
         collectionCount={activeCollections.length}
@@ -219,6 +276,18 @@ export function App() {
         onCancel={backup.cancelRestore}
         onConfirm={() => {
           void backup.confirmRestore();
+        }}
+      />
+
+      <StartupPromptModal
+        open={startupPromptOpen}
+        busy={autostartBusy}
+        error={autostartError}
+        onAccept={() => {
+          void handleStartupPromptResponse(true);
+        }}
+        onDecline={() => {
+          void handleStartupPromptResponse(false);
         }}
       />
     </div>
