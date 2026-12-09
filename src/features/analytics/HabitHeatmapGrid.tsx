@@ -59,13 +59,15 @@ export function HabitHeatmapGrid({
     [range, anchorDate]
   );
 
-  const heatmapEndDate = useMemo(
-    () =>
-      range === "1M"
-        ? bounds.endDate
-        : getHeatmapWindow(anchorDate.slice(0, 7), range).endDate,
-    [anchorDate, bounds.endDate, range]
+  const monthWindow = useMemo(
+    () => getHeatmapWindow(anchorDate.slice(0, 7), range),
+    [anchorDate, range]
   );
+
+  const rangeStartDate = range === "1M" ? monthWindow.startDate : bounds.startDate;
+  const gridStartDate =
+    range === "1M" ? monthWindow.gridStartDate : bounds.gridStartDate;
+  const heatmapEndDate = monthWindow.endDate;
 
   const cellMap = useMemo(() => {
     const map = new Map<string, DailyCellRecord>();
@@ -81,10 +83,10 @@ export function HabitHeatmapGrid({
 
   const gridCells = useMemo<GridCell[]>(() => {
     const items: GridCell[] = [];
-    let cursor = bounds.gridStartDate;
+    let cursor = gridStartDate;
 
     for (let i = 0; i < 420; i++) {
-      const inRange = cursor >= bounds.startDate && cursor <= heatmapEndDate;
+      const inRange = cursor >= rangeStartDate && cursor <= heatmapEndDate;
       const d = parseLocalDateKey(cursor);
       let bgColor = "var(--ink-neutral)";
       let isDarkFill = false;
@@ -144,7 +146,7 @@ export function HabitHeatmapGrid({
     }
 
     return items;
-  }, [bounds.gridStartDate, bounds.startDate, heatmapEndDate, cellMap, stackMap, tracker, trackerConfig]);
+  }, [gridStartDate, rangeStartDate, heatmapEndDate, cellMap, stackMap, tracker, trackerConfig]);
 
   const cellsByDate = useMemo(() => {
     const map = new Map<string, GridCell>();
@@ -166,149 +168,137 @@ export function HabitHeatmapGrid({
     });
   }, [anchorDate, range]);
 
+  const isSingleMonth = range === "1M";
+
   return (
     <div className="space-y-3">
-      {range === "1M" ? (
-        <div className="space-y-1.5">
-          <div className="grid grid-cols-7 gap-1.5">
-            {WEEKDAY_SU_SA.map((d) => (
-              <div
-                key={d}
-                className="text-center font-mono text-[11px]"
-                style={{ color: "var(--ink-muted)" }}
-              >
-                {d}
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1.5">
-            {gridCells.map((cell) =>
-              cell.inRange ? (
-                <button
-                  key={cell.dateKey}
-                  type="button"
-                  onMouseEnter={() => setHovered(cell)}
-                  onMouseLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(cell)}
-                  className="flex h-9 items-center justify-between rounded border px-2 font-mono text-xs"
-                  style={{
-                    backgroundColor: cell.bgColor,
-                    borderColor: "var(--paper-rule-strong)",
-                    color: cell.isDarkFill ? "#FAF7F2" : "var(--ink-primary)",
-                  }}
-                >
-                  <span>{cell.dayOfMonth}</span>
-                  {cell.note.trim() && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: "var(--ink-accent)" }}
-                    />
-                  )}
-                </button>
-              ) : (
-                <div key={cell.dateKey} className="h-9" />
-              )
-            )}
-          </div>
-        </div>
-      ) : (
-        <div
-          className={`grid gap-3 ${
-            range === "6M"
-              ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
-              : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
-          }`}
-        >
-          {monthBlocks.map((month) => (
+      <div
+        className={
+          isSingleMonth
+            ? "mx-auto w-full max-w-lg"
+            : `grid gap-3 ${
+                range === "6M"
+                  ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+                  : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+              }`
+        }
+      >
+        {monthBlocks.map((month) => (
+          <div
+            key={month.monthKey}
+            className={`rounded-md border ${isSingleMonth ? "p-4" : "p-2.5"}`}
+            style={{
+              backgroundColor: "var(--paper-surface)",
+              borderColor: "var(--paper-rule)",
+            }}
+          >
             <div
-              key={month.monthKey}
-              className="rounded-md border p-2.5"
-              style={{
-                backgroundColor: "var(--paper-surface)",
-                borderColor: "var(--paper-rule)",
-              }}
+              className={`flex items-baseline justify-between border-b ${
+                isSingleMonth ? "mb-2.5 pb-1.5" : "mb-1.5 pb-1"
+              }`}
+              style={{ borderColor: "var(--paper-rule)" }}
             >
-              <div
-                className="mb-1.5 flex items-baseline justify-between border-b pb-1"
-                style={{ borderColor: "var(--paper-rule)" }}
+              <span
+                className={`font-serif font-semibold ${
+                  isSingleMonth ? "text-sm" : "text-xs"
+                }`}
+                style={{ color: "var(--ink-primary)" }}
               >
-                <span
-                  className="font-serif text-xs font-semibold"
-                  style={{ color: "var(--ink-primary)" }}
-                >
-                  {month.title}
+                {month.title}
+              </span>
+            </div>
+
+            <div
+              className={`grid grid-cols-7 text-center font-mono ${
+                isSingleMonth
+                  ? "mb-1.5 gap-1.5 text-[11px]"
+                  : "mb-1 gap-1 text-[9px]"
+              }`}
+            >
+              {WEEKDAY_SU_SA.map((d) => (
+                <span key={d} style={{ color: "var(--ink-muted)" }}>
+                  {isSingleMonth ? d : d.slice(0, 1)}
                 </span>
-              </div>
+              ))}
+            </div>
 
-              <div className="mb-1 grid grid-cols-7 gap-1 text-center font-mono text-[9px]">
-                {WEEKDAY_SU_SA.map((d) => (
-                  <span key={d} style={{ color: "var(--ink-muted)" }}>
-                    {d.slice(0, 1)}
-                  </span>
-                ))}
-              </div>
-
-              <div className="space-y-1">
-                {month.rows.map((row, rIdx) => (
-                  <div key={rIdx} className="grid grid-cols-7 gap-1">
-                    {row.cells.map((slot, cIdx) => {
-                      if (slot.day === null || !slot.dateKey) {
-                        return (
-                          <div
-                            key={`${month.monthKey}-empty-${rIdx}-${cIdx}`}
-                            className="h-5"
-                          />
-                        );
-                      }
-                      const cell = cellsByDate.get(slot.dateKey);
-                      if (!cell || !cell.inRange) {
-                        return (
-                          <div
-                            key={slot.dateKey}
-                            className="flex h-5 items-center justify-center rounded-[3px] border border-dashed font-mono text-[9px] opacity-35"
-                            style={{
-                              borderColor: "var(--paper-rule)",
-                              color: "var(--ink-muted)",
-                            }}
-                          >
-                            {slot.day}
-                          </div>
-                        );
-                      }
+            <div className={isSingleMonth ? "space-y-1.5" : "space-y-1"}>
+              {month.rows.map((row, rIdx) => (
+                <div
+                  key={rIdx}
+                  className={`grid grid-cols-7 ${
+                    isSingleMonth ? "gap-1.5" : "gap-1"
+                  }`}
+                >
+                  {row.cells.map((slot, cIdx) => {
+                    if (slot.day === null || !slot.dateKey) {
                       return (
-                        <button
-                          key={cell.dateKey}
-                          type="button"
-                          aria-label={cell.dateKey}
-                          onMouseEnter={() => setHovered(cell)}
-                          onMouseLeave={() => setHovered(null)}
-                          onFocus={() => setHovered(cell)}
-                          className="relative flex h-5 items-center justify-center rounded-[3px] border font-mono text-[9px] transition-transform hover:scale-110"
+                        <div
+                          key={`${month.monthKey}-empty-${rIdx}-${cIdx}`}
+                          className={isSingleMonth ? "h-10" : "h-5"}
+                        />
+                      );
+                    }
+                    const cell = cellsByDate.get(slot.dateKey);
+                    if (!cell || !cell.inRange) {
+                      return (
+                        <div
+                          key={slot.dateKey}
+                          className={`flex items-center justify-center rounded-[3px] border border-dashed font-mono opacity-35 ${
+                            isSingleMonth
+                              ? "h-10 text-xs"
+                              : "h-5 text-[9px]"
+                          }`}
                           style={{
-                            backgroundColor: cell.bgColor,
                             borderColor: "var(--paper-rule)",
-                            color: cell.isDarkFill
-                              ? "#FAF7F2"
-                              : "var(--ink-primary)",
+                            color: "var(--ink-muted)",
                           }}
                         >
                           {slot.day}
-                          {cell.note.trim() && (
-                            <span
-                              className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full"
-                              style={{ backgroundColor: "var(--ink-accent)" }}
-                            />
-                          )}
-                        </button>
+                        </div>
                       );
-                    })}
-                  </div>
-                ))}
-              </div>
+                    }
+                    return (
+                      <button
+                        key={cell.dateKey}
+                        type="button"
+                        aria-label={cell.dateKey}
+                        onMouseEnter={() => setHovered(cell)}
+                        onMouseLeave={() => setHovered(null)}
+                        onFocus={() => setHovered(cell)}
+                        className={`relative flex items-center justify-center border font-mono transition-transform hover:scale-105 ${
+                          isSingleMonth
+                            ? "h-10 rounded-[4px] text-xs font-medium"
+                            : "h-5 rounded-[3px] text-[9px]"
+                        }`}
+                        style={{
+                          backgroundColor: cell.bgColor,
+                          borderColor: "var(--paper-rule)",
+                          color: cell.isDarkFill
+                            ? "#FAF7F2"
+                            : "var(--ink-primary)",
+                        }}
+                      >
+                        {slot.day}
+                        {cell.note.trim() && (
+                          <span
+                            className={`absolute rounded-full ${
+                              isSingleMonth
+                                ? "right-1 top-1 h-1.5 w-1.5"
+                                : "right-0.5 top-0.5 h-1 w-1"
+                            }`}
+                            style={{ backgroundColor: "var(--ink-accent)" }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        ))}
+      </div>
 
       {/* Inspection Slip */}
       <div

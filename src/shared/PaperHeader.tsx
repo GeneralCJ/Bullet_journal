@@ -26,7 +26,12 @@ import { ColourPalettePopover } from "./ColourPalettePopover";
 import { addDaysToDateKey, getTodayDateKey, isTodayDateKey } from "./dateUtils";
 import { getWadaPalette, type WadaPaletteId } from "./wadaPalettes";
 
-export type NotebookTab = "future" | "monthly" | "daily" | "analytics";
+export type NotebookTab =
+  | "future"
+  | "monthly"
+  | "daily"
+  | "analytics"
+  | "day-quality";
 
 export interface HeaderBackupProps {
   staleness: BackupStalenessInfo;
@@ -169,6 +174,7 @@ export function PaperHeader({
                 { id: "monthly", label: "Monthly Log" },
                 { id: "daily", label: "Daily Log" },
                 { id: "analytics", label: "Habits" },
+                { id: "day-quality", label: "Day Quality" },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -235,7 +241,7 @@ export function PaperHeader({
             </div>
           )}
 
-          {activeTab === "monthly" && (
+          {(activeTab === "monthly" || activeTab === "day-quality") && (
             <div
               className="flex items-center rounded-md border"
               style={{

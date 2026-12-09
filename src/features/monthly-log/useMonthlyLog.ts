@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDbSubscription } from "../../db/events";
 import {
-  getDailyCompletionStatsInRange,
-  type DailyCompletionStat,
-} from "../../db/repositories/dayLogsRepo";
-import {
   createEntry,
   getEntriesByScopeAndDate,
   getEntriesByScopePrefix,
@@ -17,10 +13,6 @@ import {
   type MonthlyMetaPatch,
 } from "../../db/repositories/monthlyMetaRepo";
 import type { Collection, Entry, EntryStatus } from "../../db/types";
-import {
-  getHeatmapWindow,
-  type HeatmapRange,
-} from "../../shared/calendarUtils";
 import {
   mergeMonthlyPlanningDrafts,
   type MonthlyPlanningField,
@@ -36,8 +28,6 @@ export function useMonthlyLog(
   const [stripEvents, setStripEvents] = useState<Entry[]>([]);
   const [masterTasks, setMasterTasks] = useState<Entry[]>([]);
   const [futureItems, setFutureItems] = useState<Entry[]>([]);
-  const [heatmapRange, setHeatmapRange] = useState<HeatmapRange>("1M");
-  const [heatmapStats, setHeatmapStats] = useState<DailyCompletionStat[]>([]);
   const [drafts, setDrafts] = useState<Record<PlanningField, string>>({
     monthly_focus: "",
     problems_solutions: "",
@@ -58,8 +48,6 @@ export function useMonthlyLog(
   draftsRef.current = drafts;
   const activeMonthRef = useRef(monthKey);
   activeMonthRef.current = monthKey;
-  const activeRangeRef = useRef(heatmapRange);
-  activeRangeRef.current = heatmapRange;
 
   const saveField = useCallback(async (field: PlanningField) => {
     const targetMonth = activeMonthRef.current;
@@ -81,46 +69,37 @@ export function useMonthlyLog(
     }
   }, []);
 
-  const loadMonthData = useCallback(
-    async (targetMonth: string, targetRange: HeatmapRange) => {
-      try {
-        const win = getHeatmapWindow(targetMonth, targetRange);
-        const [
-          loadedStripEvents,
-          loadedMasterTasks,
-          loadedFuture,
-          loadedMeta,
-          loadedStats,
-        ] = await Promise.all([
-          getEntriesByScopePrefix("monthly", `${targetMonth}-`),
-          getEntriesByScopeAndDate("monthly", targetMonth),
-          getEntriesByScopeAndDate("future", targetMonth),
-          getMonthlyMeta(targetMonth),
-          getDailyCompletionStatsInRange(win.startDate, win.endDate),
-        ]);
+  const loadMonthData = useCallback(async (targetMonth: string) => {
+    try {
+      const [
+        loadedStripEvents,
+        loadedMasterTasks,
+        loadedFuture,
+        loadedMeta,
+      ] = await Promise.all([
+        getEntriesByScopePrefix("monthly", `${targetMonth}-`),
+        getEntriesByScopeAndDate("monthly", targetMonth),
+        getEntriesByScopeAndDate("future", targetMonth),
+        getMonthlyMeta(targetMonth),
+      ]);
 
-        if (activeMonthRef.current !== targetMonth) return;
+      if (activeMonthRef.current !== targetMonth) return;
 
-        setStripEvents(loadedStripEvents);
-        setMasterTasks(loadedMasterTasks);
-        setFutureItems(
-          loadedFuture.filter((item) => item.status === "open")
-        );
-        setHeatmapStats(loadedStats);
+      setStripEvents(loadedStripEvents);
+      setMasterTasks(loadedMasterTasks);
+      setFutureItems(loadedFuture.filter((item) => item.status === "open"));
 
-        setDrafts((prev) =>
-          mergeMonthlyPlanningDrafts(prev, dirtyFieldsRef.current, loadedMeta)
-        );
-      } catch (err) {
-        console.error("Failed to load Monthly Log:", err);
-      } finally {
-        if (activeMonthRef.current === targetMonth) {
-          setLoading(false);
-        }
+      setDrafts((prev) =>
+        mergeMonthlyPlanningDrafts(prev, dirtyFieldsRef.current, loadedMeta)
+      );
+    } catch (err) {
+      console.error("Failed to load Monthly Log:", err);
+    } finally {
+      if (activeMonthRef.current === targetMonth) {
+        setLoading(false);
       }
-    },
-    []
-  );
+    }
+  }, []);
 
   useEffect(() => {
     dirtyFieldsRef.current.clear();
@@ -134,15 +113,12 @@ export function useMonthlyLog(
 
   useEffect(() => {
     setLoading(true);
-    void loadMonthData(monthKey, heatmapRange);
-  }, [monthKey, heatmapRange, loadMonthData]);
+    void loadMonthData(monthKey);
+  }, [monthKey, loadMonthData]);
 
-  useDbSubscription(
-    ["entries", "monthly_meta", "day_logs", "collections"],
-    () => {
-      void loadMonthData(activeMonthRef.current, activeRangeRef.current);
-    }
-  );
+  useDbSubscription(["entries", "monthly_meta", "collections"], () => {
+    void loadMonthData(activeMonthRef.current);
+  });
 
   const stripEventsByDate = useMemo(() => {
     const map = new Map<string, Entry[]>();
@@ -166,7 +142,7 @@ export function useMonthlyLog(
         startTime: parsed.startTime,
         endTime: parsed.endTime,
       });
-      await loadMonthData(activeMonthRef.current, activeRangeRef.current);
+      await loadMonthData(activeMonthRef.current);
       return true;
     },
     [loadMonthData]
@@ -197,7 +173,7 @@ export function useMonthlyLog(
         endTime: parsed.endTime,
         collectionId,
       });
-      await loadMonthData(activeMonthRef.current, activeRangeRef.current);
+      await loadMonthData(activeMonthRef.current);
       return true;
     },
     [collections, loadMonthData, monthKey]
@@ -217,7 +193,7 @@ export function useMonthlyLog(
         collectionId: item.collection_id,
       });
     }
-    await loadMonthData(activeMonthRef.current, activeRangeRef.current);
+    await loadMonthData(activeMonthRef.current);
   }, [futureItems, loadMonthData, monthKey]);
 
   const toggleEntryStatus = useCallback(
@@ -225,7 +201,7 @@ export function useMonthlyLog(
       const nextStatus: EntryStatus =
         entry.status === "done" ? "open" : "done";
       await updateEntryStatus(entry.id, nextStatus);
-      await loadMonthData(activeMonthRef.current, activeRangeRef.current);
+      await loadMonthData(activeMonthRef.current);
     },
     [loadMonthData]
   );
@@ -233,7 +209,7 @@ export function useMonthlyLog(
   const removeEntry = useCallback(
     async (id: string) => {
       await softDeleteEntry(id);
-      await loadMonthData(activeMonthRef.current, activeRangeRef.current);
+      await loadMonthData(activeMonthRef.current);
     },
     [loadMonthData]
   );
@@ -252,9 +228,6 @@ export function useMonthlyLog(
     stripEventsByDate,
     masterTasks,
     futureItems,
-    heatmapRange,
-    setHeatmapRange,
-    heatmapStats,
     drafts,
     dirtyFields,
     saveState,

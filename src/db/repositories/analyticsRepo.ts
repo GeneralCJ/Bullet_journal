@@ -409,10 +409,10 @@ export async function getStackAnalytics(
   const stackItems = config.stackItems ?? [];
   const bounds = getAnalyticsDateBounds(range, anchorDate);
   const totalDays = getInclusiveDayCount(bounds.startDate, bounds.endDate);
-  const heatmapEndDate =
-    range === "1M"
-      ? bounds.endDate
-      : getHeatmapWindow(anchorDate.slice(0, 7), range).endDate;
+  const monthWin = getHeatmapWindow(anchorDate.slice(0, 7), range);
+  const heatmapStartDate =
+    monthWin.startDate < bounds.startDate ? monthWin.startDate : bounds.startDate;
+  const heatmapEndDate = monthWin.endDate;
 
   const [itemRows, dayRows, noteRows] = await Promise.all([
     db.select<
@@ -448,7 +448,7 @@ export async function getStackAnalytics(
          AND log_date <= $3
          AND deleted_at IS NULL
        ORDER BY log_date ASC, logged_at ASC`,
-      [tracker.id, bounds.startDate, heatmapEndDate]
+      [tracker.id, heatmapStartDate, heatmapEndDate]
     ),
     db.select<Array<{ log_date: string; note: string }>>(
       `SELECT log_date, note
@@ -457,7 +457,7 @@ export async function getStackAnalytics(
          AND log_date >= $2
          AND log_date <= $3
          AND deleted_at IS NULL`,
-      [tracker.id, bounds.startDate, heatmapEndDate]
+      [tracker.id, heatmapStartDate, heatmapEndDate]
     ),
   ]);
 

@@ -18,10 +18,6 @@ import {
   type WeeklyBandPoint,
 } from "../../db/repositories/analyticsRepo";
 import {
-  getDailyCompletionStatsInRange,
-  type DailyCompletionStat,
-} from "../../db/repositories/dayLogsRepo";
-import {
   archiveTracker,
   createTracker,
   listTrackers,
@@ -61,9 +57,6 @@ export function useHabitAnalytics(
     itemAdherence: StackItemAdherence[];
     dailySummaries: StackDaySummary[];
   }>({ itemAdherence: [], dailySummaries: [] });
-  const [dayQualityStats, setDayQualityStats] = useState<DailyCompletionStat[]>(
-    []
-  );
   const [loading, setLoading] = useState(true);
 
   const requestSeqRef = useRef(0);
@@ -109,15 +102,8 @@ export function useHabitAnalytics(
       }
 
       const dayWin = getHeatmapWindow(anchorDate.slice(0, 7), range);
-      const dayStatsPromise = getDailyCompletionStatsInRange(
-        dayWin.startDate,
-        dayWin.endDate
-      );
 
       if (!activeTracker) {
-        const stats = await dayStatsPromise;
-        if (seq !== requestSeqRef.current) return;
-        setDayQualityStats(stats);
         setKpi(null);
         return;
       }
@@ -130,69 +116,62 @@ export function useHabitAnalytics(
         activeTracker.metric_type === "time"
       ) {
         if (range === "1M") {
-          const [kpiRes, seriesRes, dayStats] = await Promise.all([
+          const [kpiRes, seriesRes] = await Promise.all([
             kpiPromise,
             getNumericOrTime1MSeries(activeTracker, anchorDate),
-            dayStatsPromise,
           ]);
           if (seq !== requestSeqRef.current) return;
           setKpi(kpiRes);
           setDailySeries(seriesRes);
           setWeeklyBandSeries([]);
-          setDayQualityStats(dayStats);
         } else {
-          const [kpiRes, bandRes, dayStats] = await Promise.all([
+          const [kpiRes, bandRes] = await Promise.all([
             kpiPromise,
             getWeeklyBandSeries(activeTracker, range, anchorDate),
-            dayStatsPromise,
           ]);
           if (seq !== requestSeqRef.current) return;
           setKpi(kpiRes);
           setWeeklyBandSeries(bandRes);
           setDailySeries([]);
-          setDayQualityStats(dayStats);
         }
       } else if (activeTracker.metric_type === "duration") {
-        const [kpiRes, durRes, dayStats] = await Promise.all([
+        const [kpiRes, durRes] = await Promise.all([
           kpiPromise,
           getDurationSeries(activeTracker.id, range, anchorDate),
-          dayStatsPromise,
         ]);
         if (seq !== requestSeqRef.current) return;
         setKpi(kpiRes);
         setDurationSeries(durRes);
-        setDayQualityStats(dayStats);
       } else if (activeTracker.metric_type === "stack") {
-        const [kpiRes, sRes, dayStats] = await Promise.all([
+        const [kpiRes, sRes] = await Promise.all([
           kpiPromise,
           getStackAnalytics(activeTracker, range, anchorDate),
-          dayStatsPromise,
         ]);
         if (seq !== requestSeqRef.current) return;
         setKpi(kpiRes);
         setStackData(sRes);
-        setDayQualityStats(dayStats);
       } else {
-        // boolean or count
-        const heatmapEndDate =
-          range === "1M" ? bounds.endDate : dayWin.endDate;
-        const [kpiRes, cellsRes, monthlyRes, dayStats] = await Promise.all([
+        // boolean or count — include full calendar month when 1M so Month Card has all days
+        const heatmapStart =
+          dayWin.startDate < bounds.startDate
+            ? dayWin.startDate
+            : bounds.startDate;
+        const heatmapEndDate = dayWin.endDate;
+        const [kpiRes, cellsRes, monthlyRes] = await Promise.all([
           kpiPromise,
           getDailyCellsForRange(
             activeTracker.id,
-            bounds.startDate,
+            heatmapStart,
             heatmapEndDate
           ),
           range === "1Y"
             ? getMonthlyAdherenceSummary(activeTracker, anchorDate)
             : Promise.resolve([]),
-          dayStatsPromise,
         ]);
         if (seq !== requestSeqRef.current) return;
         setKpi(kpiRes);
         setDailyCells(cellsRes);
         setMonthlyAdherence(monthlyRes);
-        setDayQualityStats(dayStats);
       }
     } catch (err) {
       console.error("Failed to load habit analytics:", err);
@@ -207,7 +186,7 @@ export function useHabitAnalytics(
     void loadAnalytics();
   }, [loadAnalytics]);
 
-  useDbSubscription(["habits", "entries", "day_logs"], () => {
+  useDbSubscription(["habits"], () => {
     void loadAnalytics();
   });
 
@@ -255,7 +234,6 @@ export function useHabitAnalytics(
     dailyCells,
     monthlyAdherence,
     stackData,
-    dayQualityStats,
     loading,
     saveTracker,
     setTrackerArchived,

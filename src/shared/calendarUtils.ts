@@ -195,7 +195,7 @@ export function getWeekDaysMonSun(weekStartDate: string): WeekDayInfo[] {
   return days;
 }
 
-export type HeatmapRange = "1M" | "6M" | "1Y";
+export type HeatmapRange = "1M" | "3M" | "6M" | "1Y";
 
 export interface HeatmapRangeWindow {
   startDate: string;
@@ -205,13 +205,14 @@ export interface HeatmapRangeWindow {
 }
 
 /**
- * Returns chronological YYYY-MM keys ending at anchorMonthKey for 1M (1), 6M (6), or 1Y (12).
+ * Returns chronological YYYY-MM keys ending at anchorMonthKey for 1M (1), 3M (3), 6M (6), or 1Y (12).
  */
 export function getHeatmapMonths(
   anchorMonthKey: string,
   range: HeatmapRange
 ): string[] {
-  const count = range === "1M" ? 1 : range === "6M" ? 6 : 12;
+  const count =
+    range === "1M" ? 1 : range === "3M" ? 3 : range === "6M" ? 6 : 12;
   const months: string[] = [];
   for (let offset = -(count - 1); offset <= 0; offset++) {
     months.push(addMonthsToMonthKey(anchorMonthKey, offset));

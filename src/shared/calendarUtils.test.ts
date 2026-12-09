@@ -49,18 +49,27 @@ describe("calendarUtils", () => {
     expect(getDaysInMonthList("2024-02")).toHaveLength(29);
   });
 
-  it("computes 1M and 6M heatmap bounds aligned to Sun-Sat", () => {
+  it("computes 1M, 3M, 6M, and 1Y heatmap bounds aligned to Sun-Sat", () => {
     const win1M = getHeatmapWindow("2026-12", "1M");
     expect(win1M.startDate).toBe("2026-12-01");
     expect(win1M.endDate).toBe("2026-12-31");
     expect(win1M.gridStartDate).toBe("2026-11-29"); // Sunday
     expect(win1M.gridEndDate).toBe("2027-01-02"); // Saturday
 
+    const win3M = getHeatmapWindow("2026-12", "3M");
+    expect(win3M.startDate).toBe("2026-10-01");
+    expect(win3M.endDate).toBe("2026-12-31");
+
     const win6M = getHeatmapWindow("2026-12", "6M");
     expect(win6M.startDate).toBe("2026-07-01");
     expect(win6M.endDate).toBe("2026-12-31");
 
     expect(getHeatmapMonths("2026-12", "1M")).toEqual(["2026-12"]);
+    expect(getHeatmapMonths("2026-12", "3M")).toEqual([
+      "2026-10",
+      "2026-11",
+      "2026-12",
+    ]);
     expect(getHeatmapMonths("2026-12", "6M")).toEqual([
       "2026-07",
       "2026-08",

@@ -5,6 +5,7 @@ import { useBackup } from "./features/backup/useBackup";
 import { CollectionsModal } from "./features/collections/CollectionsModal";
 import { useCollections } from "./features/collections/useCollections";
 import { DailyLogView } from "./features/daily-log/DailyLogView";
+import { DayQualityView } from "./features/day-quality/DayQualityView";
 import { FutureLogView } from "./features/future-log/FutureLogView";
 import { MonthlyLogView } from "./features/monthly-log/MonthlyLogView";
 import { getMonthKeyFromDate } from "./shared/calendarUtils";
@@ -253,8 +254,16 @@ export function App() {
             <HabitAnalyticsView
               initialTrackerId={analyticsTrackerId}
               anchorDate={selectedDate}
-              onSelectDate={openDateInDailyLog}
               showMotif={showMotif}
+            />
+          </div>
+        )}
+
+        {visitedTabs.has("day-quality") && (
+          <div className={activeTab === "day-quality" ? "" : "hidden"}>
+            <DayQualityView
+              anchorMonthKey={selectedMonthKey}
+              onSelectDate={openDateInDailyLog}
             />
           </div>
         )}

@@ -7,7 +7,6 @@ import {
 } from "../../shared/calendarUtils";
 import { getTodayDateKey } from "../../shared/dateUtils";
 import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
-import { DayQualityHeatmap } from "../../shared/DayQualityHeatmap";
 import { formatTimeRange } from "../../shared/timeParser";
 import { useMonthlyLog } from "./useMonthlyLog";
 
@@ -28,9 +27,6 @@ export function MonthlyLogView({
     stripEventsByDate,
     masterTasks,
     futureItems,
-    heatmapRange,
-    setHeatmapRange,
-    heatmapStats,
     drafts,
     dirtyFields,
     saveState,
@@ -591,15 +587,6 @@ export function MonthlyLogView({
             </section>
           </div>
         </div>
-
-        {/* Bottom Section: Red/Green Day Quality Heatmap */}
-        <DayQualityHeatmap
-          anchorMonthKey={monthKey}
-          range={heatmapRange}
-          onRangeChange={setHeatmapRange}
-          stats={heatmapStats}
-          onSelectDate={onOpenDate}
-        />
       </div>
     </main>
   );

@@ -19,9 +19,7 @@ import {
   getAnalyticsDateBounds,
   normalizeRolloverMinutes,
 } from "../../shared/analyticsUtils";
-import { getHeatmapWindow, type HeatmapRange } from "../../shared/calendarUtils";
 import { addDaysToDateKey } from "../../shared/dateUtils";
-import { DayQualityHeatmap } from "../../shared/DayQualityHeatmap";
 import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { formatMinutes } from "../../shared/timeParser";
 import { formatDuration, parseTrackerConfig } from "../../shared/trackerUtils";
@@ -34,7 +32,6 @@ import { useHabitAnalytics } from "./useHabitAnalytics";
 interface HabitAnalyticsViewProps {
   initialTrackerId: string | null;
   anchorDate: string;
-  onSelectDate: (dateKey: string) => void;
   showMotif?: boolean;
 }
 
@@ -47,7 +44,6 @@ const AXIS_TICK_STYLE = {
 export function HabitAnalyticsView({
   initialTrackerId,
   anchorDate,
-  onSelectDate,
   showMotif = true,
 }: HabitAnalyticsViewProps) {
   const {
@@ -65,7 +61,6 @@ export function HabitAnalyticsView({
     dailyCells,
     monthlyAdherence,
     stackData,
-    dayQualityStats,
     loading,
     saveTracker,
     setTrackerArchived,
@@ -122,11 +117,6 @@ export function HabitAnalyticsView({
     }
     return selectedTracker.target_value;
   }, [selectedTracker, config.isEveningRollover]);
-
-  const dayQualityAnchorMonth = useMemo(() => {
-    const win = getHeatmapWindow(anchorDate.slice(0, 7), range as HeatmapRange);
-    return win.endDate.slice(0, 7);
-  }, [anchorDate, range]);
 
   return (
     <main className="paper-dots min-h-[calc(100vh-57px)] px-5 py-6">
@@ -972,14 +962,6 @@ export function HabitAnalyticsView({
           </section>
         )}
 
-        {/* Expanded Day Quality Heatmap Section (1M / 6M / 1Y synced) */}
-        <DayQualityHeatmap
-          anchorMonthKey={dayQualityAnchorMonth}
-          range={range as HeatmapRange}
-          onRangeChange={(next) => setRange(next as AnalyticsRange)}
-          stats={dayQualityStats}
-          onSelectDate={onSelectDate}
-        />
       </div>
 
       <TrackerModal
