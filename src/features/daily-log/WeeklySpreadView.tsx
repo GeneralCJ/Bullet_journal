@@ -316,7 +316,7 @@ export function WeeklySpreadView({
                   onEnterSave={() => saveDayWnd(day.dateKey)}
                   placeholder="Why not done today… (Enter)"
                   aria-label={`Why Not Done Today for ${day.dateKey}`}
-                  className="w-full rounded border px-2.5 py-1.5 text-sm leading-snug focus:ring-1 focus:outline-none"
+                  className="w-full rounded border px-2.5 py-2 text-sm leading-snug focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-surface)",
                     borderColor:

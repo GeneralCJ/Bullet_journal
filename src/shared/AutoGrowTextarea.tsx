@@ -34,7 +34,12 @@ export function AutoGrowTextarea({
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    const computed = window.getComputedStyle(el);
+    const borderY =
+      (Number.parseFloat(computed.borderTopWidth) || 0) +
+      (Number.parseFloat(computed.borderBottomWidth) || 0);
+    // Add border widths + breathing room for border-box sizing so text never touches the bottom border
+    el.style.height = `${el.scrollHeight + Math.ceil(borderY) + 4}px`;
   }, []);
 
   useLayoutEffect(() => {
@@ -43,7 +48,14 @@ export function AutoGrowTextarea({
 
   useEffect(() => {
     window.addEventListener("resize", syncHeight);
-    return () => window.removeEventListener("resize", syncHeight);
+    let active = true;
+    void document.fonts?.ready?.then(() => {
+      if (active) syncHeight();
+    });
+    return () => {
+      active = false;
+      window.removeEventListener("resize", syncHeight);
+    };
   }, [syncHeight]);
 
   return (
