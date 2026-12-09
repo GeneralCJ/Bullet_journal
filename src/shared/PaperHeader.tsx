@@ -168,7 +168,7 @@ export function PaperHeader({
                 { id: "future", label: "Future Log" },
                 { id: "monthly", label: "Monthly Log" },
                 { id: "daily", label: "Daily Log" },
-                { id: "analytics", label: "Graphs" },
+                { id: "analytics", label: "Habits" },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;

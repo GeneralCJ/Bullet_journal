@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { Plus, RotateCcw, Trash2, X } from "lucide-react";
 import type { CreateTrackerInput } from "../../db/repositories/trackersRepo";
 import type {
+  HabitPolarity,
   MetricType,
   Tracker,
   TrackerStackItem,
 } from "../../db/types";
 import { formatMinutes } from "../../shared/timeParser";
 import {
+  AVOID_STARTER_TEMPLATES,
+  getTrackerPolarity,
   parseHHMMToMinutes,
   parseTrackerConfig,
   TRACKER_STARTER_TEMPLATES,
@@ -43,6 +46,7 @@ export function TrackerModal({
   onDelete,
 }: TrackerModalProps) {
   const [name, setName] = useState("");
+  const [habitPolarity, setHabitPolarity] = useState<HabitPolarity>("build");
   const [metricType, setMetricType] = useState<MetricType>("boolean");
   const [targetInput, setTargetInput] = useState("");
   const [targetDirection, setTargetDirection] = useState<"gte" | "lte">("gte");
@@ -61,6 +65,7 @@ export function TrackerModal({
     if (editingTracker) {
       const cfg = parseTrackerConfig(editingTracker.config_json);
       setName(editingTracker.name);
+      setHabitPolarity(getTrackerPolarity(cfg));
       setMetricType(editingTracker.metric_type);
       if (editingTracker.target_value !== null) {
         setTargetInput(
@@ -80,6 +85,7 @@ export function TrackerModal({
       setStackItems(cfg.stackItems ?? []);
     } else {
       setName("");
+      setHabitPolarity("build");
       setMetricType("boolean");
       setTargetInput("");
       setTargetDirection("gte");
@@ -105,6 +111,7 @@ export function TrackerModal({
 
   function applyTemplate(tpl: TrackerTemplate) {
     setName(tpl.name);
+    setHabitPolarity(getTrackerPolarity(tpl.config));
     setMetricType(tpl.metricType);
     if (tpl.targetValue !== null) {
       setTargetInput(
@@ -195,6 +202,7 @@ export function TrackerModal({
         unit,
         showInWidget,
         config: {
+          habitPolarity,
           targetDirection,
           ...(metricType === "time" ? { isEveningRollover } : {}),
           countdownDate: countdownDate.trim() ? countdownDate.trim() : null,
@@ -259,34 +267,128 @@ export function TrackerModal({
         </div>
 
         {!editingTracker && (
-          <div className="mb-4">
-            <p
-              className="mb-1.5 text-[11px] font-semibold tracking-wider uppercase"
-              style={{ color: "var(--ink-muted)" }}
-            >
-              1-Click Starter Templates
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {TRACKER_STARTER_TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.name}
-                  type="button"
-                  onClick={() => applyTemplate(tpl)}
-                  className="rounded border px-2 py-1 text-xs transition-colors hover:opacity-85"
-                  style={{
-                    backgroundColor: "var(--paper-surface)",
-                    borderColor: "var(--paper-rule-strong)",
-                    color: "var(--ink-primary)",
-                  }}
-                >
-                  {tpl.name}
-                </button>
-              ))}
+          <div className="mb-4 space-y-2.5">
+            <div>
+              <p
+                className="mb-1.5 text-[11px] font-semibold tracking-wider uppercase"
+                style={{ color: "var(--ink-muted)" }}
+              >
+                Build Habits &amp; Metrics
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {TRACKER_STARTER_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.name}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="rounded border px-2 py-1 text-xs transition-colors hover:opacity-85"
+                    style={{
+                      backgroundColor: "var(--paper-surface)",
+                      borderColor: "var(--paper-rule-strong)",
+                      color: "var(--ink-primary)",
+                    }}
+                  >
+                    {tpl.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p
+                className="mb-1.5 text-[11px] font-semibold tracking-wider uppercase"
+                style={{ color: "var(--ink-red-deep)" }}
+              >
+                Addictions &amp; Habits to Avoid
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {AVOID_STARTER_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.name}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="rounded border px-2 py-1 text-xs transition-colors hover:opacity-85"
+                    style={{
+                      backgroundColor: "var(--paper-surface)",
+                      borderColor: "var(--ink-red-deep)",
+                      color: "var(--ink-primary)",
+                    }}
+                  >
+                    {tpl.name}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-sm">
+          <div>
+            <span
+              className="mb-1 block text-xs font-medium"
+              style={{ color: "var(--ink-secondary)" }}
+            >
+              Habit Goal
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={habitPolarity === "build"}
+                onClick={() => {
+                  setHabitPolarity("build");
+                  if (targetDirection === "lte" && metricType === "boolean") {
+                    setTargetDirection("gte");
+                  }
+                }}
+                className="rounded border px-3 py-1.5 text-xs font-medium transition-colors"
+                style={{
+                  backgroundColor:
+                    habitPolarity === "build"
+                      ? "var(--btn-primary-bg)"
+                      : "var(--paper-surface)",
+                  borderColor:
+                    habitPolarity === "build"
+                      ? "var(--btn-primary-border)"
+                      : "var(--paper-rule-strong)",
+                  color:
+                    habitPolarity === "build"
+                      ? "var(--btn-primary-fg)"
+                      : "var(--ink-secondary)",
+                }}
+              >
+                Build Habit (Do it)
+              </button>
+              <button
+                type="button"
+                aria-pressed={habitPolarity === "avoid"}
+                onClick={() => {
+                  setHabitPolarity("avoid");
+                  setTargetDirection("lte");
+                  if (metricType === "stack") {
+                    setMetricType("boolean");
+                  }
+                }}
+                className="rounded border px-3 py-1.5 text-xs font-medium transition-colors"
+                style={{
+                  backgroundColor:
+                    habitPolarity === "avoid"
+                      ? "var(--paper-surface)"
+                      : "var(--paper-elevated)",
+                  borderColor:
+                    habitPolarity === "avoid"
+                      ? "var(--ink-red-deep)"
+                      : "var(--paper-rule-strong)",
+                  color:
+                    habitPolarity === "avoid"
+                      ? "var(--ink-red-deep)"
+                      : "var(--ink-secondary)",
+                }}
+              >
+                Avoid / Quit (Do not do)
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
@@ -299,7 +401,11 @@ export function TrackerModal({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Weight, Minoxidil, Supplements"
+                placeholder={
+                  habitPolarity === "avoid"
+                    ? "e.g. Alcohol-Free, No Smoking, No Sugar"
+                    : "e.g. Weight, Minoxidil, Supplements"
+                }
                 className="w-full rounded border px-3 py-1.5 text-sm focus:outline-none"
                 style={{
                   backgroundColor: "var(--paper-bg)",
@@ -326,9 +432,13 @@ export function TrackerModal({
                   color: "var(--ink-primary)",
                 }}
               >
-                {METRIC_TYPES.map((mt) => (
+                {METRIC_TYPES.filter(
+                  (mt) => habitPolarity !== "avoid" || mt.value !== "stack"
+                ).map((mt) => (
                   <option key={mt.value} value={mt.value}>
-                    {mt.label}
+                    {habitPolarity === "avoid" && mt.value === "boolean"
+                      ? "Abstinence (Stayed Clean / Slipped)"
+                      : mt.label}
                   </option>
                 ))}
               </select>

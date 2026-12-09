@@ -61,6 +61,7 @@ function CompactHabitRow({
   onLogStackChip: (trackerId: string, itemKey: string) => Promise<number>;
 }) {
   const config = parseTrackerConfig(tracker.config_json);
+  const isAvoid = config.habitPolarity === "avoid";
   const currentVal = log?.value ?? null;
   const [numberDraft, setNumberDraft] = useState("");
   const [timeDraft, setTimeDraft] = useState("");
@@ -103,14 +104,74 @@ function CompactHabitRow({
   return (
     <div className="paper-row py-2 text-sm">
       <div className="flex items-center justify-between gap-2">
-        <span
-          className="truncate font-medium"
-          style={{ color: "var(--ink-primary)" }}
-        >
-          {tracker.name}
-        </span>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span
+            className="truncate font-medium"
+            style={{ color: "var(--ink-primary)" }}
+          >
+            {tracker.name}
+          </span>
+          {isAvoid && (
+            <span
+              className="shrink-0 rounded border px-1 py-0.5 font-mono text-[9px] uppercase"
+              style={{
+                borderColor: "var(--ink-red-deep)",
+                color: "var(--ink-red-deep)",
+              }}
+            >
+              Avoid
+            </span>
+          )}
+        </div>
 
-        {tracker.metric_type === "boolean" && (
+        {tracker.metric_type === "boolean" && isAvoid && (
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                onLogValue(tracker.id, currentVal === 1 ? null : 1)
+              }
+              className="flex h-7 items-center gap-1 rounded border px-2 font-mono text-xs font-medium"
+              style={{
+                backgroundColor:
+                  currentVal === 1
+                    ? "var(--ink-green-deep)"
+                    : "var(--paper-surface)",
+                borderColor:
+                  currentVal === 1
+                    ? "var(--ink-green-deep)"
+                    : "var(--paper-rule-strong)",
+                color: currentVal === 1 ? "#FAF7F2" : "var(--ink-primary)",
+              }}
+            >
+              <Check className="h-3 w-3" />
+              <span>Clean</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onLogValue(tracker.id, currentVal === 0 ? null : 0)
+              }
+              className="flex h-7 items-center gap-1 rounded border px-2 font-mono text-xs font-medium"
+              style={{
+                backgroundColor:
+                  currentVal === 0
+                    ? "var(--ink-red-deep)"
+                    : "var(--paper-surface)",
+                borderColor:
+                  currentVal === 0
+                    ? "var(--ink-red-deep)"
+                    : "var(--paper-rule-strong)",
+                color: currentVal === 0 ? "#FAF7F2" : "var(--ink-red-deep)",
+              }}
+            >
+              <X className="h-3 w-3" />
+              <span>Slipped</span>
+            </button>
+          </div>
+        )}
+
+        {tracker.metric_type === "boolean" && !isAvoid && (
           <button
             type="button"
             onClick={() =>

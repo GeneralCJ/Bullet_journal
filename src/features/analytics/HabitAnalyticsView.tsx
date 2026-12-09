@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Pencil, Plus } from "lucide-react";
 import {
   Area,
   Bar,
@@ -24,6 +25,8 @@ import { DayQualityHeatmap } from "../../shared/DayQualityHeatmap";
 import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { formatMinutes } from "../../shared/timeParser";
 import { formatDuration, parseTrackerConfig } from "../../shared/trackerUtils";
+import type { Tracker } from "../../db/types";
+import { TrackerModal } from "../habits/TrackerModal";
 import { HabitHeatmapGrid } from "./HabitHeatmapGrid";
 import { PaperTooltip } from "./PaperTooltip";
 import { useHabitAnalytics } from "./useHabitAnalytics";
@@ -49,6 +52,7 @@ export function HabitAnalyticsView({
 }: HabitAnalyticsViewProps) {
   const {
     trackers,
+    archivedTrackers,
     selectedTracker,
     selectedTrackerId,
     setSelectedTrackerId,
@@ -63,7 +67,13 @@ export function HabitAnalyticsView({
     stackData,
     dayQualityStats,
     loading,
+    saveTracker,
+    setTrackerArchived,
+    deleteTracker,
   } = useHabitAnalytics(initialTrackerId, anchorDate);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTracker, setEditingTracker] = useState<Tracker | null>(null);
 
   const [hoveredMatrixCell, setHoveredMatrixCell] = useState<{
     dateKey: string;
@@ -134,34 +144,78 @@ export function HabitAnalyticsView({
               className="font-serif text-2xl font-semibold tracking-tight"
               style={{ color: "var(--ink-primary)" }}
             >
-              Habit &amp; Metric Analytics
+              Habits &amp; Trends
             </h1>
             <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
-              SQLite-aggregated trends across 1M, 6M (26w), and 1Y (52w)
-              windows.
+              Track build habits, quit addictions, and 1M / 6M / 1Y streaks.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             {trackers.length > 0 && (
-              <select
-                aria-label="Select habit tracker for analytics"
-                value={selectedTrackerId}
-                onChange={(e) => setSelectedTrackerId(e.target.value)}
-                className="rounded-md border px-3 py-1.5 text-sm focus:outline-none"
-                style={{
-                  backgroundColor: "var(--paper-elevated)",
-                  borderColor: "var(--paper-rule-strong)",
-                  color: "var(--ink-primary)",
-                }}
-              >
-                {trackers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.metric_type})
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="Select habit tracker for analytics"
+                  value={selectedTrackerId}
+                  onChange={(e) => setSelectedTrackerId(e.target.value)}
+                  className="rounded-md border px-3 py-1.5 text-sm focus:outline-none"
+                  style={{
+                    backgroundColor: "var(--paper-elevated)",
+                    borderColor: "var(--paper-rule-strong)",
+                    color: "var(--ink-primary)",
+                  }}
+                >
+                  {trackers.map((t) => {
+                    const tCfg = parseTrackerConfig(t.config_json);
+                    return (
+                      <option key={t.id} value={t.id}>
+                        {t.name} (
+                        {tCfg.habitPolarity === "avoid"
+                          ? "avoid"
+                          : t.metric_type}
+                        )
+                      </option>
+                    );
+                  })}
+                </select>
+                {selectedTracker && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTracker(selectedTracker);
+                      setModalOpen(true);
+                    }}
+                    title="Edit selected habit"
+                    aria-label="Edit selected habit"
+                    className="flex h-8 w-8 items-center justify-center rounded-md border transition-opacity hover:opacity-85"
+                    style={{
+                      backgroundColor: "var(--btn-secondary-bg)",
+                      borderColor: "var(--btn-secondary-border)",
+                      color: "var(--btn-secondary-fg)",
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingTracker(null);
+                setModalOpen(true);
+              }}
+              className="flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: "var(--btn-primary-bg)",
+                borderColor: "var(--btn-primary-border)",
+                color: "var(--btn-primary-fg)",
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>New Habit</span>
+            </button>
 
             <div
               className="flex rounded-md border p-0.5"
@@ -199,15 +253,22 @@ export function HabitAnalyticsView({
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               {
-                label: "Adherence",
+                label:
+                  config.habitPolarity === "avoid" ? "Clean Rate" : "Adherence",
                 value: `${kpi.adherencePercent}%`,
               },
               {
-                label: "Current Streak",
+                label:
+                  config.habitPolarity === "avoid"
+                    ? "Clean Streak"
+                    : "Current Streak",
                 value: `${kpi.currentStreak}d`,
               },
               {
-                label: "Best Streak",
+                label:
+                  config.habitPolarity === "avoid"
+                    ? "Best Clean Streak"
+                    : "Best Streak",
                 value: `${kpi.bestStreak}d`,
               },
               {
@@ -251,11 +312,12 @@ export function HabitAnalyticsView({
           >
             {showMotif && <EndpaperEmblem className="mb-3" />}
             <p className="text-sm" style={{ color: "var(--ink-secondary)" }}>
-              No trackers created yet.
+              No habits or trackers created yet.
             </p>
             <p className="mt-1 text-xs" style={{ color: "var(--ink-muted)" }}>
-              Create habits or supplements in Daily Log to visualize 1M / 6M /
-              1Y trends here.
+              Click <strong>New Habit</strong> above to track daily habits,
+              supplements, or addictions to quit (Alcohol-Free, No Smoking,
+              etc.).
             </p>
           </section>
         ) : (
@@ -270,12 +332,26 @@ export function HabitAnalyticsView({
               className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2.5"
               style={{ borderColor: "var(--paper-rule)" }}
             >
-              <h2
-                className="font-serif text-lg font-semibold"
-                style={{ color: "var(--ink-primary)" }}
-              >
-                {selectedTracker.name} · {range} View
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2
+                  className="font-serif text-lg font-semibold"
+                  style={{ color: "var(--ink-primary)" }}
+                >
+                  {selectedTracker.name} · {range} View
+                </h2>
+                {config.habitPolarity === "avoid" && (
+                  <span
+                    className="rounded border px-2 py-0.5 font-mono text-[10px] font-medium uppercase"
+                    style={{
+                      backgroundColor: "var(--paper-surface)",
+                      borderColor: "var(--ink-red-deep)",
+                      color: "var(--ink-red-deep)",
+                    }}
+                  >
+                    Avoid
+                  </span>
+                )}
+              </div>
               {loading && (
                 <span
                   className="font-mono text-xs"
@@ -302,7 +378,9 @@ export function HabitAnalyticsView({
                       className="mb-2 text-xs font-medium"
                       style={{ color: "var(--ink-secondary)" }}
                     >
-                      Monthly Completion %
+                      {config.habitPolarity === "avoid"
+                        ? "Monthly Clean Rate %"
+                        : "Monthly Completion %"}
                     </p>
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={monthlyAdherence}>
@@ -899,6 +977,16 @@ export function HabitAnalyticsView({
           onSelectDate={onSelectDate}
         />
       </div>
+
+      <TrackerModal
+        open={modalOpen}
+        editingTracker={editingTracker}
+        archivedTrackers={archivedTrackers}
+        onClose={() => setModalOpen(false)}
+        onSave={saveTracker}
+        onRestoreArchived={(id) => setTrackerArchived(id, false)}
+        onDelete={deleteTracker}
+      />
     </main>
   );
 }

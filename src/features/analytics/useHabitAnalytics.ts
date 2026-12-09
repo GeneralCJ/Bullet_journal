@@ -21,7 +21,14 @@ import {
   getDailyCompletionStatsInRange,
   type DailyCompletionStat,
 } from "../../db/repositories/dayLogsRepo";
-import { listTrackers } from "../../db/repositories/trackersRepo";
+import {
+  archiveTracker,
+  createTracker,
+  listTrackers,
+  softDeleteTracker,
+  updateTracker,
+  type CreateTrackerInput,
+} from "../../db/repositories/trackersRepo";
 import type { Tracker } from "../../db/types";
 import {
   getAnalyticsDateBounds,
@@ -33,7 +40,7 @@ export function useHabitAnalytics(
   initialTrackerId: string | null,
   anchorDate: string
 ) {
-  const [trackers, setTrackers] = useState<Tracker[]>([]);
+  const [allTrackers, setAllTrackers] = useState<Tracker[]>([]);
   const [selectedTrackerId, setSelectedTrackerId] = useState<string>(
     initialTrackerId ?? ""
   );
@@ -67,6 +74,16 @@ export function useHabitAnalytics(
     }
   }, [initialTrackerId]);
 
+  const trackers = useMemo(
+    () => allTrackers.filter((t) => t.archived === 0),
+    [allTrackers]
+  );
+
+  const archivedTrackers = useMemo(
+    () => allTrackers.filter((t) => t.archived === 1),
+    [allTrackers]
+  );
+
   const selectedTracker = useMemo(
     () =>
       trackers.find((t) => t.id === selectedTrackerId) ?? trackers[0] ?? null,
@@ -77,9 +94,10 @@ export function useHabitAnalytics(
     const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
-      const loadedTrackers = await listTrackers(false);
+      const loadedAll = await listTrackers(true);
       if (seq !== requestSeqRef.current) return;
-      setTrackers(loadedTrackers);
+      setAllTrackers(loadedAll);
+      const loadedTrackers = loadedAll.filter((t) => t.archived === 0);
 
       const activeTracker =
         loadedTrackers.find((t) => t.id === selectedTrackerId) ??
@@ -193,8 +211,38 @@ export function useHabitAnalytics(
     void loadAnalytics();
   });
 
+  const saveTracker = useCallback(
+    async (editingId: string | null, input: CreateTrackerInput) => {
+      if (editingId) {
+        await updateTracker(editingId, input);
+      } else {
+        const created = await createTracker(input);
+        setSelectedTrackerId(created.id);
+      }
+      await loadAnalytics();
+    },
+    [loadAnalytics]
+  );
+
+  const setTrackerArchived = useCallback(
+    async (id: string, archived: boolean) => {
+      await archiveTracker(id, archived);
+      await loadAnalytics();
+    },
+    [loadAnalytics]
+  );
+
+  const deleteTracker = useCallback(
+    async (id: string) => {
+      await softDeleteTracker(id);
+      await loadAnalytics();
+    },
+    [loadAnalytics]
+  );
+
   return {
     trackers,
+    archivedTrackers,
     selectedTracker,
     selectedTrackerId: selectedTracker?.id ?? "",
     setSelectedTrackerId,
@@ -209,5 +257,8 @@ export function useHabitAnalytics(
     stackData,
     dayQualityStats,
     loading,
+    saveTracker,
+    setTrackerArchived,
+    deleteTracker,
   };
 }

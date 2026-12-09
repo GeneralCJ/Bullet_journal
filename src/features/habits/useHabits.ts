@@ -22,17 +22,23 @@ import type {
   TrackerStackEvent,
 } from "../../db/types";
 import { addDaysToDateKey } from "../../shared/dateUtils";
+import { isGoalMetForValue } from "../../shared/analyticsUtils";
 import {
   getCurrentMinutesFromMidnight,
   parseHHMMToMinutes,
+  parseTrackerConfig,
 } from "../../shared/trackerUtils";
 
-function computeBooleanStreak(
+function computeTrackerStreak(
+  tracker: Tracker,
   logs: TrackerLog[],
   anchorDate: string
 ): number {
+  const cfg = parseTrackerConfig(tracker.config_json);
   const checkedDates = new Set(
-    logs.filter((l) => l.value !== null && l.value >= 1).map((l) => l.log_date)
+    logs
+      .filter((l) => isGoalMetForValue(tracker, cfg, l.value))
+      .map((l) => l.log_date)
   );
   let cursor = checkedDates.has(anchorDate)
     ? anchorDate
@@ -88,14 +94,17 @@ export function useHabits(logDate: string) {
       const streakStart = addDaysToDateKey(targetDate, -60);
       const streakEntries = await Promise.all(
         active
-          .filter((t) => t.metric_type === "boolean")
+          .filter((t) => {
+            const cfg = parseTrackerConfig(t.config_json);
+            return t.metric_type === "boolean" || cfg.habitPolarity === "avoid";
+          })
           .map(async (t) => {
             const rangeLogs = await getTrackerLogsForRange(
               t.id,
               streakStart,
               targetDate
             );
-            return [t.id, computeBooleanStreak(rangeLogs, targetDate)] as const;
+            return [t.id, computeTrackerStreak(t, rangeLogs, targetDate)] as const;
           })
       );
 

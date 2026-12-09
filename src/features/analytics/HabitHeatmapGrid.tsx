@@ -4,8 +4,10 @@ import type { Tracker } from "../../db/types";
 import {
   getAnalyticsDateBounds,
   getAnalyticsMonthKeys,
+  getHeatmapCellAppearance,
   type AnalyticsRange,
 } from "../../shared/analyticsUtils";
+import { parseTrackerConfig } from "../../shared/trackerUtils";
 import {
   getFutureMiniCalendarRows,
   getHeatmapWindow,
@@ -33,6 +35,7 @@ interface GridCell {
   dayOfMonth: number;
   inRange: boolean;
   bgColor: string;
+  isDarkFill: boolean;
   label: string;
   note: string;
 }
@@ -45,6 +48,11 @@ export function HabitHeatmapGrid({
   stackSummaries = [],
 }: HabitHeatmapGridProps) {
   const [hovered, setHovered] = useState<GridCell | null>(null);
+
+  const trackerConfig = useMemo(
+    () => parseTrackerConfig(tracker.config_json),
+    [tracker.config_json]
+  );
 
   const bounds = useMemo(
     () => getAnalyticsDateBounds(range, anchorDate),
@@ -79,15 +87,18 @@ export function HabitHeatmapGrid({
       const inRange = cursor >= bounds.startDate && cursor <= heatmapEndDate;
       const d = parseLocalDateKey(cursor);
       let bgColor = "var(--ink-neutral)";
-      let label = "No log";
+      let isDarkFill = false;
+      let label = trackerConfig.habitPolarity === "avoid" ? "No check-in" : "No log";
       let note = "";
 
       if (tracker.metric_type === "stack") {
         const s = stackMap.get(cursor);
         note = s?.note ?? "";
         if (s && s.items.length > 0) {
-          if (s.ratio >= 1) bgColor = "var(--ink-green-deep)";
-          else if (s.ratio >= 0.5) bgColor = "var(--ink-green-soft)";
+          if (s.ratio >= 1) {
+            bgColor = "var(--ink-green-deep)";
+            isDarkFill = true;
+          } else if (s.ratio >= 0.5) bgColor = "var(--ink-green-soft)";
           else bgColor = "var(--ink-red-soft)";
           label = s.items
             .map((it) => `${it.itemKey} ${formatMinutes(it.loggedAt)}`)
@@ -97,19 +108,10 @@ export function HabitHeatmapGrid({
         const rec = cellMap.get(cursor);
         note = rec?.note ?? "";
         const val = rec?.value ?? null;
-        if (val !== null) {
-          if (tracker.metric_type === "boolean") {
-            bgColor = val >= 1 ? "var(--ink-green-deep)" : "var(--ink-neutral)";
-            label = val >= 1 ? "Completed" : "Not completed";
-          } else {
-            const target = tracker.target_value ?? 1;
-            const ratio = target > 0 ? val / target : val > 0 ? 1 : 0;
-            if (ratio >= 1) bgColor = "var(--ink-green-deep)";
-            else if (ratio >= 0.5) bgColor = "var(--ink-green-soft)";
-            else if (val > 0) bgColor = "var(--ink-red-soft)";
-            label = `${val}${tracker.unit ? ` ${tracker.unit}` : ""}`;
-          }
-        }
+        const appearance = getHeatmapCellAppearance(tracker, trackerConfig, val);
+        bgColor = appearance.bgColor;
+        isDarkFill = appearance.isDarkFill;
+        label = appearance.label;
       }
 
       items.push({
@@ -117,6 +119,7 @@ export function HabitHeatmapGrid({
         dayOfMonth: d.getDate(),
         inRange,
         bgColor,
+        isDarkFill,
         label,
         note,
       });
@@ -134,13 +137,14 @@ export function HabitHeatmapGrid({
         dayOfMonth: parseLocalDateKey(padKey).getDate(),
         inRange: false,
         bgColor: "transparent",
+        isDarkFill: false,
         label: "",
         note: "",
       });
     }
 
     return items;
-  }, [bounds.gridStartDate, bounds.startDate, heatmapEndDate, cellMap, stackMap, tracker.metric_type, tracker.target_value, tracker.unit]);
+  }, [bounds.gridStartDate, bounds.startDate, heatmapEndDate, cellMap, stackMap, tracker, trackerConfig]);
 
   const cellsByDate = useMemo(() => {
     const map = new Map<string, GridCell>();
@@ -190,10 +194,7 @@ export function HabitHeatmapGrid({
                   style={{
                     backgroundColor: cell.bgColor,
                     borderColor: "var(--paper-rule-strong)",
-                    color:
-                      cell.bgColor === "var(--ink-green-deep)"
-                        ? "#FAF7F2"
-                        : "var(--ink-primary)",
+                    color: cell.isDarkFill ? "#FAF7F2" : "var(--ink-primary)",
                   }}
                 >
                   <span>{cell.dayOfMonth}</span>
@@ -286,10 +287,9 @@ export function HabitHeatmapGrid({
                           style={{
                             backgroundColor: cell.bgColor,
                             borderColor: "var(--paper-rule)",
-                            color:
-                              cell.bgColor === "var(--ink-green-deep)"
-                                ? "#FAF7F2"
-                                : "var(--ink-primary)",
+                            color: cell.isDarkFill
+                              ? "#FAF7F2"
+                              : "var(--ink-primary)",
                           }}
                         >
                           {slot.day}

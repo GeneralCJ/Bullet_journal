@@ -74,6 +74,8 @@ function TrackerCard({
   onOpenGraph,
 }: TrackerCardProps) {
   const config = parseTrackerConfig(tracker.config_json);
+  const isAvoid = config.habitPolarity === "avoid";
+  const isLteTarget = config.targetDirection === "lte" || isAvoid;
   const countdownText = formatCountdownBadge(
     config.countdownDate,
     config.countdownLabel,
@@ -207,6 +209,18 @@ function TrackerCard({
             >
               {tracker.name}
             </h3>
+            {isAvoid && (
+              <span
+                className="rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase"
+                style={{
+                  backgroundColor: "var(--paper-surface)",
+                  borderColor: "var(--ink-red-deep)",
+                  color: "var(--ink-red-deep)",
+                }}
+              >
+                Avoid
+              </span>
+            )}
             {countdownText && (
               <span
                 className="rounded border px-1.5 py-0.5 font-mono text-[10px]"
@@ -219,6 +233,17 @@ function TrackerCard({
                 {countdownText}
               </span>
             )}
+            {isAvoid &&
+              tracker.metric_type !== "boolean" &&
+              typeof streak === "number" &&
+              streak > 0 && (
+                <span
+                  className="font-mono text-xs font-medium"
+                  style={{ color: "var(--ink-green-deep)" }}
+                >
+                  {streak}d clean
+                </span>
+              )}
           </div>
         </div>
 
@@ -287,7 +312,66 @@ function TrackerCard({
       </div>
 
       {/* Type-Specific Control */}
-      {tracker.metric_type === "boolean" && (
+      {tracker.metric_type === "boolean" && isAvoid && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                onLogValue(tracker.id, currentVal === 1 ? null : 1)
+              }
+              className="flex h-8 items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium transition-colors"
+              style={{
+                backgroundColor:
+                  currentVal === 1
+                    ? "var(--ink-green-deep)"
+                    : "var(--paper-surface)",
+                borderColor:
+                  currentVal === 1
+                    ? "var(--ink-green-deep)"
+                    : "var(--paper-rule-strong)",
+                color: currentVal === 1 ? "#FAF7F2" : "var(--ink-primary)",
+              }}
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>Stayed Clean</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onLogValue(tracker.id, currentVal === 0 ? null : 0)
+              }
+              className="flex h-8 items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium transition-colors"
+              style={{
+                backgroundColor:
+                  currentVal === 0
+                    ? "var(--ink-red-deep)"
+                    : "var(--paper-surface)",
+                borderColor:
+                  currentVal === 0
+                    ? "var(--ink-red-deep)"
+                    : "var(--paper-rule-strong)",
+                color: currentVal === 0 ? "#FAF7F2" : "var(--ink-red-deep)",
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Slipped</span>
+            </button>
+          </div>
+
+          {typeof streak === "number" && streak > 0 && (
+            <span
+              className="font-mono text-xs font-medium"
+              style={{ color: "var(--ink-green-deep)" }}
+            >
+              {streak}d clean
+            </span>
+          )}
+        </div>
+      )}
+
+      {tracker.metric_type === "boolean" && !isAvoid && (
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -386,8 +470,11 @@ function TrackerCard({
                     100,
                     ((currentVal ?? 0) / tracker.target_value) * 100
                   )}%`,
-                  backgroundColor:
-                    (currentVal ?? 0) >= tracker.target_value
+                  backgroundColor: isLteTarget
+                    ? (currentVal ?? 0) <= tracker.target_value
+                      ? "var(--ink-green-deep)"
+                      : "var(--ink-red-deep)"
+                    : (currentVal ?? 0) >= tracker.target_value
                       ? "var(--ink-green-deep)"
                       : "var(--ink-accent)",
                 }}
@@ -844,8 +931,9 @@ export function TodayHabitsPane({
             No habits or supplements configured yet.
           </p>
           <p className="mt-1 text-xs" style={{ color: "var(--ink-muted)" }}>
-            Click <strong>New Tracker</strong> to pick from 7 starter templates
-            or create a custom metric.
+            Click <strong>New Tracker</strong> to pick from starter templates
+            (including habits &amp; addictions to avoid) or create a custom
+            metric.
           </p>
         </div>
       ) : (
