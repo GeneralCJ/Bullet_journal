@@ -96,7 +96,7 @@ export function EntryRow({
             }
           }}
           aria-label="Edit journal entry"
-          className="min-w-0 flex-1 rounded border px-2 py-1 text-sm focus:outline-none"
+          className="min-w-0 flex-1 rounded border px-2 py-1 text-[15px] focus:outline-none"
           style={{
             backgroundColor: "var(--paper-elevated)",
             borderColor: "var(--ink-accent)",
@@ -153,7 +153,7 @@ export function EntryRow({
         style={{
           color:
             isCompleted || isDropped || isMigrated
-              ? "var(--ink-muted)"
+              ? "var(--ink-secondary)"
               : entry.entry_type === "event"
                 ? "var(--ink-accent)"
                 : "var(--ink-primary)",
@@ -165,14 +165,14 @@ export function EntryRow({
       <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2">
         {timeLabel && (
           <span
-            className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] leading-none"
+            className="shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs leading-none"
             style={{
               backgroundColor: "var(--paper-surface)",
               borderColor: "var(--paper-rule)",
               color:
                 isCompleted || isDropped || isMigrated
-                  ? "var(--ink-muted)"
-                  : "var(--ink-secondary)",
+                  ? "var(--ink-secondary)"
+                  : "var(--ink-primary)",
             }}
           >
             {timeLabel}
@@ -180,13 +180,13 @@ export function EntryRow({
         )}
 
         <span
-          className={`text-sm leading-relaxed break-words transition-opacity duration-150 ${
+          className={`text-[15px] leading-relaxed break-words transition-opacity duration-150 ${
             isCompleted || isDropped ? "paper-strike" : ""
           }`}
           style={{
             color:
               isCompleted || isDropped || isMigrated
-                ? "var(--ink-muted)"
+                ? "var(--ink-secondary)"
                 : "var(--ink-primary)",
           }}
         >

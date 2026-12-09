@@ -13,18 +13,18 @@
   --paper-rule: #e4dcce;
   --paper-rule-strong: #cfc5b4;
 
-  --ink-primary: #1f1d1a;
-  --ink-secondary: #5e584f;
-  --ink-muted: #968e82;
-  --ink-accent: #2b4c7e;
-  --ink-accent-secondary: #5e584f;
+  --ink-primary: #141210;
+  --ink-secondary: #3f3a34;
+  --ink-muted: #655e54;
+  --ink-accent: #224170;
+  --ink-accent-secondary: #3f3a34;
 
   --btn-primary-bg: var(--paper-elevated);
   --btn-primary-fg: var(--ink-accent);
   --btn-primary-border: var(--ink-accent);
   --btn-secondary-bg: #fffdf9;
-  --btn-secondary-fg: #5e584f;
-  --btn-secondary-border: #e4dcce;
+  --btn-secondary-fg: #3f3a34;
+  --btn-secondary-border: #d9d0c0;
 
   --ink-red-deep: #b84a39;
   --ink-red-soft: #e5a99c;
@@ -43,18 +43,18 @@
   --paper-rule: #36312b;
   --paper-rule-strong: #4b443c;
 
-  --ink-primary: #efe8dc;
-  --ink-secondary: #b6ada0;
-  --ink-muted: #7c7469;
-  --ink-accent: #7ba4d9;
-  --ink-accent-secondary: #b6ada0;
+  --ink-primary: #f5efe4;
+  --ink-secondary: #d2cabd;
+  --ink-muted: #a1998c;
+  --ink-accent: #8ab2e6;
+  --ink-accent-secondary: #d2cabd;
 
   --btn-primary-bg: var(--paper-elevated);
   --btn-primary-fg: var(--ink-accent);
   --btn-primary-border: var(--ink-accent);
   --btn-secondary-bg: #2b2723;
-  --btn-secondary-fg: #b6ada0;
-  --btn-secondary-border: #36312b;
+  --btn-secondary-fg: #d2cabd;
+  --btn-secondary-border: #463f38;
 
   --ink-red-deep: #9e3e30;
   --ink-red-soft: #6e3830;
@@ -74,9 +74,9 @@
   --paper-rule: #e6d5c3;
   --paper-rule-strong: #d4b99d;
 
-  --ink-primary: #243035;
-  --ink-secondary: #34454c;
-  --ink-muted: #758085;
+  --ink-primary: #1a2428;
+  --ink-secondary: #2a3940;
+  --ink-muted: #525d62;
   --ink-accent: #ae5224;
   --ink-accent-secondary: #2d5c50;
 
@@ -107,9 +107,9 @@
   --paper-rule: #dce0c5;
   --paper-rule-strong: #c1c494;
 
-  --ink-primary: #253122;
-  --ink-secondary: #434d3e;
-  --ink-muted: #727968;
+  --ink-primary: #1a2417;
+  --ink-secondary: #323c2e;
+  --ink-muted: #535b49;
   --ink-accent: #437742;
   --ink-accent-secondary: #501345;
 
@@ -140,9 +140,9 @@
   --paper-rule: #e6d3cd;
   --paper-rule-strong: #c8adab;
 
-  --ink-primary: #2b2120;
-  --ink-secondary: #624e4d;
-  --ink-muted: #8a7675;
+  --ink-primary: #211817;
+  --ink-secondary: #4a3938;
+  --ink-muted: #665453;
   --ink-accent: #c2421e;
   --ink-accent-secondary: #24463d;
 
@@ -174,8 +174,8 @@
   --paper-rule-strong: #a7c2d6;
 
   --ink-primary: #051230;
-  --ink-secondary: #37455e;
-  --ink-muted: #69768c;
+  --ink-secondary: #2b384f;
+  --ink-muted: #505c70;
   --ink-accent: #18366e;
   --ink-accent-secondary: #a1443c;
 
@@ -206,9 +206,9 @@
   --paper-rule: #e4d4e0;
   --paper-rule-strong: #cbb0c4;
 
-  --ink-primary: #291825;
-  --ink-secondary: #4a3a47;
-  --ink-muted: #786875;
+  --ink-primary: #22121e;
+  --ink-secondary: #3c2e39;
+  --ink-muted: #5c4e59;
   --ink-accent: #501345;
   --ink-accent-secondary: #9c4f14;
 
@@ -264,5 +264,17 @@ body {
 .paper-strike {
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
-  text-decoration-color: var(--ink-muted);
+  text-decoration-color: var(--ink-secondary);
+}
+
+input,
+textarea {
+  color: var(--ink-primary);
+  font-weight: 450;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.85;
 }

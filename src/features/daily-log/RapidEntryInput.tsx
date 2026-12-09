@@ -80,7 +80,7 @@ export function RapidEntryInput({ collections, onAdd }: RapidEntryInputProps) {
           onChange={(e) => setValue(e.target.value)}
           placeholder="Rapid log… e.g. 2pm-4pm Read book #DSA"
           aria-label="Rapid log entry"
-          className="min-w-[180px] flex-1 bg-transparent text-sm focus:outline-none"
+          className="min-w-[180px] flex-1 bg-transparent text-[15px] focus:outline-none"
           style={{ color: "var(--ink-primary)" }}
         />
 

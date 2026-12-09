@@ -29,12 +29,12 @@ export function WndReflectionBox({
           WND · Why Not Done &amp; Daily Reflection
         </h2>
         <span
-          className="font-mono text-[11px]"
+          className="font-mono text-xs"
           style={{
             color:
               saveState === "unsaved"
                 ? "var(--ink-accent)"
-                : "var(--ink-muted)",
+                : "var(--ink-secondary)",
           }}
         >
           {saveState === "unsaved"
@@ -54,13 +54,13 @@ export function WndReflectionBox({
         rows={3}
         placeholder="What slowed you down today? Press Enter to save (Shift+Enter for new line)…"
         aria-label="Why Not Done daily reflection"
-        className="w-full rounded border px-3 py-2 text-sm leading-7 focus:ring-1 focus:outline-none"
+        className="w-full rounded border px-3 py-2 text-[15px] leading-7 focus:ring-1 focus:outline-none"
         style={{
           backgroundColor: "var(--paper-elevated)",
           borderColor:
             saveState === "unsaved"
               ? "var(--ink-accent)"
-              : "var(--paper-rule)",
+              : "var(--paper-rule-strong)",
           color: "var(--ink-primary)",
           ["--tw-ring-color" as string]: "var(--ink-accent)",
         }}

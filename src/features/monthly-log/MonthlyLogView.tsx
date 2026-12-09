@@ -159,7 +159,7 @@ export function MonthlyLogView({
                 return (
                   <li
                     key={day.dateKey}
-                    className="group py-1.5 text-xs"
+                    className="group py-1.5 text-sm"
                     style={{
                       borderColor: "var(--paper-rule)",
                       backgroundColor: isToday
@@ -205,7 +205,7 @@ export function MonthlyLogView({
                                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-semibold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-surface)]"
                                   style={{
                                     color: done
-                                      ? "var(--ink-muted)"
+                                      ? "var(--ink-secondary)"
                                       : "var(--ink-accent)",
                                   }}
                                 >
@@ -213,8 +213,8 @@ export function MonthlyLogView({
                                 </button>
                                 {timeBadge && (
                                   <span
-                                    className="font-mono text-[10px]"
-                                    style={{ color: "var(--ink-muted)" }}
+                                    className="font-mono text-xs"
+                                    style={{ color: "var(--ink-secondary)" }}
                                   >
                                     {timeBadge}
                                   </span>
@@ -225,7 +225,7 @@ export function MonthlyLogView({
                                   }`}
                                   style={{
                                     color: done
-                                      ? "var(--ink-muted)"
+                                      ? "var(--ink-secondary)"
                                       : "var(--ink-primary)",
                                   }}
                                 >
@@ -262,7 +262,7 @@ export function MonthlyLogView({
                                 }
                               }}
                               placeholder="Event or milestone (e.g. @15:00 Exam)…"
-                              className="min-w-0 flex-1 rounded border px-2 py-0.5 text-xs focus:outline-none"
+                              className="min-w-0 flex-1 rounded border px-2.5 py-1 text-sm focus:outline-none"
                               style={{
                                 backgroundColor: "var(--paper-bg)",
                                 borderColor: "var(--ink-accent)",
@@ -314,7 +314,7 @@ export function MonthlyLogView({
                   </label>
                   {dirtyFields.monthly_focus && (
                     <span
-                      className="font-mono text-[10px]"
+                      className="font-mono text-xs"
                       style={{ color: "var(--ink-accent)" }}
                     >
                       Unsaved · press Enter
@@ -330,12 +330,12 @@ export function MonthlyLogView({
                   }
                   onEnterSave={() => saveField("monthly_focus")}
                   placeholder="Top priorities, exams, or career deadlines… (Enter to save)"
-                  className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
+                  className="w-full rounded border px-3 py-2 text-[15px] leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
                     borderColor: dirtyFields.monthly_focus
                       ? "var(--ink-accent)"
-                      : "var(--paper-rule)",
+                      : "var(--paper-rule-strong)",
                     color: "var(--ink-primary)",
                     ["--tw-ring-color" as string]: "var(--ink-accent)",
                   }}
@@ -353,7 +353,7 @@ export function MonthlyLogView({
                   </label>
                   {dirtyFields.problems_solutions && (
                     <span
-                      className="font-mono text-[10px]"
+                      className="font-mono text-xs"
                       style={{ color: "var(--ink-accent)" }}
                     >
                       Unsaved · press Enter
@@ -369,12 +369,12 @@ export function MonthlyLogView({
                   }
                   onEnterSave={() => saveField("problems_solutions")}
                   placeholder="Friction noticed -> Concrete fix… (Enter to save)"
-                  className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
+                  className="w-full rounded border px-3 py-2 text-[15px] leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
                     borderColor: dirtyFields.problems_solutions
                       ? "var(--ink-accent)"
-                      : "var(--paper-rule)",
+                      : "var(--paper-rule-strong)",
                     color: "var(--ink-primary)",
                     ["--tw-ring-color" as string]: "var(--ink-accent)",
                   }}
@@ -392,7 +392,7 @@ export function MonthlyLogView({
                   </label>
                   {dirtyFields.recurring_reminders && (
                     <span
-                      className="font-mono text-[10px]"
+                      className="font-mono text-xs"
                       style={{ color: "var(--ink-accent)" }}
                     >
                       Unsaved · press Enter
@@ -408,12 +408,12 @@ export function MonthlyLogView({
                   }
                   onEnterSave={() => saveField("recurring_reminders")}
                   placeholder="Cold emails, referrals, bill checks… (Enter to save)"
-                  className="w-full rounded border px-3 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
+                  className="w-full rounded border px-3 py-2 text-[15px] leading-relaxed focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-bg)",
                     borderColor: dirtyFields.recurring_reminders
                       ? "var(--ink-accent)"
-                      : "var(--paper-rule)",
+                      : "var(--paper-rule-strong)",
                     color: "var(--ink-primary)",
                     ["--tw-ring-color" as string]: "var(--ink-accent)",
                   }}

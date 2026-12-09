@@ -101,7 +101,7 @@ function CompactHabitRow({
   }
 
   return (
-    <div className="paper-row py-1.5 text-xs">
+    <div className="paper-row py-2 text-sm">
       <div className="flex items-center justify-between gap-2">
         <span
           className="truncate font-medium"
@@ -185,7 +185,7 @@ function CompactHabitRow({
               placeholder="—"
               title={numberDirty ? "Unsaved · press Enter" : undefined}
               aria-label={`${tracker.name} value`}
-              className="w-16 rounded border px-1.5 py-0.5 font-mono text-[11px] focus:outline-none"
+              className="w-16 rounded border px-1.5 py-0.5 font-mono text-xs focus:outline-none"
               style={{
                 backgroundColor: "var(--paper-bg)",
                 borderColor: numberDirty
@@ -196,7 +196,7 @@ function CompactHabitRow({
             />
             {numberDirty && (
               <span
-                className="font-mono text-[10px]"
+                className="font-mono text-xs"
                 style={{ color: "var(--ink-accent)" }}
                 title="Unsaved · press Enter"
               >
@@ -205,8 +205,8 @@ function CompactHabitRow({
             )}
             {tracker.unit && (
               <span
-                className="font-mono text-[10px]"
-                style={{ color: "var(--ink-muted)" }}
+                className="font-mono text-xs"
+                style={{ color: "var(--ink-secondary)" }}
               >
                 {tracker.unit}
               </span>
@@ -225,7 +225,7 @@ function CompactHabitRow({
               }}
               title={timeDirty ? "Unsaved · press Enter" : undefined}
               aria-label={`${tracker.name} time`}
-              className="rounded border px-1 py-0.5 font-mono text-[11px] focus:outline-none"
+              className="rounded border px-1.5 py-0.5 font-mono text-xs focus:outline-none"
               style={{
                 backgroundColor: "var(--paper-bg)",
                 borderColor: timeDirty
@@ -236,7 +236,7 @@ function CompactHabitRow({
             />
             {timeDirty && (
               <span
-                className="font-mono text-[10px]"
+                className="font-mono text-xs"
                 style={{ color: "var(--ink-accent)" }}
                 title="Unsaved · press Enter"
               >
@@ -250,7 +250,7 @@ function CompactHabitRow({
                 setTimeDraft(formatMinutes(nowMins));
                 void onLogValue(tracker.id, nowMins);
               }}
-              className="flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[11px] hover:opacity-90"
+              className="flex items-center gap-0.5 rounded border px-2 py-0.5 text-xs hover:opacity-90"
               style={{
                 backgroundColor: "var(--btn-secondary-bg)",
                 borderColor: "var(--btn-secondary-border)",
@@ -268,7 +268,7 @@ function CompactHabitRow({
             <button
               type="button"
               onClick={() => onLogValue(tracker.id, (currentVal ?? 0) + 30)}
-              className="rounded border px-1.5 py-0.5 font-mono text-[11px] hover:opacity-90"
+              className="rounded border px-2 py-0.5 font-mono text-xs hover:opacity-90"
               style={{
                 backgroundColor: "var(--btn-secondary-bg)",
                 borderColor: "var(--btn-secondary-border)",
@@ -278,7 +278,7 @@ function CompactHabitRow({
               +30m
             </button>
             <span
-              className="font-mono text-[11px]"
+              className="font-mono text-xs"
               style={{ color: "var(--ink-secondary)" }}
             >
               {currentVal !== null ? formatDuration(currentVal) : "0m"}
@@ -307,7 +307,7 @@ function CompactHabitRow({
                     setFlashChip((prev) => (prev === item.key ? null : prev));
                   }, 1100);
                 }}
-                className="rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors"
+                className="rounded border px-2 py-0.5 font-mono text-xs transition-colors"
                 style={{
                   backgroundColor: flashed
                     ? "var(--ink-green-deep)"
@@ -404,17 +404,17 @@ export function WidgetApp() {
         >
           <span
             data-tauri-drag-region
-            className="font-serif text-sm font-semibold"
+            className="font-serif text-[15px] font-semibold"
           >
             {formatCompactDayHeader(todayDate)}
           </span>
           <span
             data-tauri-drag-region
-            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px]"
+            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium"
             style={{
               backgroundColor: "var(--paper-elevated)",
               borderColor: "var(--paper-rule-strong)",
-              color: "var(--ink-secondary)",
+              color: "var(--ink-primary)",
             }}
           >
             <span
@@ -510,7 +510,7 @@ export function WidgetApp() {
                 onClick={() => {
                   void snapToDock(opt.id);
                 }}
-                className="rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-opacity hover:opacity-90"
+                className="rounded border px-2 py-0.5 font-mono text-[11px] font-medium transition-opacity hover:opacity-90"
                 style={{
                   backgroundColor: active
                     ? "var(--btn-primary-bg)"
@@ -520,7 +520,7 @@ export function WidgetApp() {
                     : "var(--paper-rule)",
                   color: active
                     ? "var(--btn-primary-fg)"
-                    : "var(--ink-secondary)",
+                    : "var(--ink-primary)",
                 }}
               >
                 {opt.label}
@@ -546,7 +546,7 @@ export function WidgetApp() {
         style={{ borderColor: "var(--paper-rule)" }}
       >
         <div
-          className="flex items-center gap-1.5 rounded border px-2 py-1 focus-within:ring-1"
+          className="flex items-center gap-1.5 rounded border px-2.5 py-1.5 focus-within:ring-1"
           style={{
             backgroundColor: "var(--paper-bg)",
             borderColor: "var(--paper-rule-strong)",
@@ -560,17 +560,17 @@ export function WidgetApp() {
             onChange={(e) => setQuickInput(e.target.value)}
             placeholder="Quick add… 2pm-4pm Read book"
             aria-label="Widget quick add"
-            className="min-w-0 flex-1 bg-transparent text-xs focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-sm focus:outline-none"
             style={{ color: "var(--ink-primary)" }}
           />
           <button
             type="submit"
             disabled={!quickInput.trim()}
             aria-label="Submit quick entry"
-            className="flex h-5 w-5 items-center justify-center rounded disabled:opacity-35"
+            className="flex h-6 w-6 items-center justify-center rounded disabled:opacity-35"
             style={{ color: "var(--ink-accent)" }}
           >
-            <CornerDownLeft className="h-3 w-3" />
+            <CornerDownLeft className="h-3.5 w-3.5" />
           </button>
         </div>
       </form>
@@ -579,18 +579,18 @@ export function WidgetApp() {
       <div className="flex-1 space-y-4 overflow-y-auto px-3 py-2.5">
         <section>
           <h2
-            className="mb-1 text-[10px] font-semibold tracking-wider uppercase"
-            style={{ color: "var(--ink-muted)" }}
+            className="mb-1.5 text-xs font-semibold tracking-wider uppercase"
+            style={{ color: "var(--ink-secondary)" }}
           >
             Today&apos;s Tasks
           </h2>
 
           {loading ? (
-            <p className="py-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+            <p className="py-2 text-sm" style={{ color: "var(--ink-secondary)" }}>
               Loading…
             </p>
           ) : entries.length === 0 ? (
-            <p className="py-2 text-xs" style={{ color: "var(--ink-muted)" }}>
+            <p className="py-2 text-sm" style={{ color: "var(--ink-secondary)" }}>
               No entries yet today.
             </p>
           ) : (
@@ -621,7 +621,7 @@ export function WidgetApp() {
                 return (
                   <li
                     key={entry.id}
-                    className="paper-row flex items-start gap-2 py-1.5 text-xs"
+                    className="paper-row flex items-start gap-2 py-2 text-sm"
                   >
                     <button
                       type="button"
@@ -631,7 +631,7 @@ export function WidgetApp() {
                       style={{
                         color:
                           done || dropped || migrated
-                            ? "var(--ink-muted)"
+                            ? "var(--ink-secondary)"
                             : entry.entry_type === "event"
                               ? "var(--ink-accent)"
                               : "var(--ink-primary)",
@@ -642,11 +642,11 @@ export function WidgetApp() {
                     <div className="min-w-0 flex-1 leading-snug break-words">
                       {timeBadge && (
                         <span
-                          className="mr-1.5 rounded border px-1 font-mono text-[10px]"
+                          className="mr-1.5 rounded border px-1.5 py-0.5 font-mono text-xs"
                           style={{
                             backgroundColor: "var(--paper-surface)",
                             borderColor: "var(--paper-rule)",
-                            color: "var(--ink-secondary)",
+                            color: "var(--ink-primary)",
                           }}
                         >
                           {timeBadge}
@@ -657,7 +657,7 @@ export function WidgetApp() {
                         style={{
                           color:
                             done || dropped || migrated
-                              ? "var(--ink-muted)"
+                              ? "var(--ink-secondary)"
                               : "var(--ink-primary)",
                         }}
                       >
@@ -673,21 +673,21 @@ export function WidgetApp() {
 
         {/* Interactive Why Not Done Today (WNDT) */}
         <section>
-          <div className="mb-1 flex items-center justify-between gap-2">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
             <h2
-              className="text-[10px] font-semibold tracking-wider uppercase"
-              style={{ color: "var(--ink-muted)" }}
+              className="text-xs font-semibold tracking-wider uppercase"
+              style={{ color: "var(--ink-secondary)" }}
             >
               WNDT · Why Not Done Today
             </h2>
             {wndSaveState !== "idle" && (
               <span
-                className="font-mono text-[10px]"
+                className="font-mono text-xs"
                 style={{
                   color:
                     wndSaveState === "unsaved"
                       ? "var(--ink-accent)"
-                      : "var(--ink-muted)",
+                      : "var(--ink-secondary)",
                 }}
               >
                 {wndSaveState === "unsaved"
@@ -705,13 +705,13 @@ export function WidgetApp() {
             onEnterSave={saveWndNote}
             placeholder="Why not done today… (Enter to save, Shift+Enter newline)"
             aria-label="Widget Why Not Done Today reflection"
-            className="w-full rounded border px-2 py-1.5 text-xs leading-relaxed focus:ring-1 focus:outline-none"
+            className="w-full rounded border px-2.5 py-2 text-sm leading-relaxed focus:ring-1 focus:outline-none"
             style={{
               backgroundColor: "var(--paper-bg)",
               borderColor:
                 wndSaveState === "unsaved"
                   ? "var(--ink-accent)"
-                  : "var(--paper-rule)",
+                  : "var(--paper-rule-strong)",
               color: "var(--ink-primary)",
               ["--tw-ring-color" as string]: "var(--ink-accent)",
             }}
@@ -720,14 +720,14 @@ export function WidgetApp() {
 
         <section>
           <h2
-            className="mb-1 text-[10px] font-semibold tracking-wider uppercase"
-            style={{ color: "var(--ink-muted)" }}
+            className="mb-1.5 text-xs font-semibold tracking-wider uppercase"
+            style={{ color: "var(--ink-secondary)" }}
           >
             Pinned Habits &amp; Supplements
           </h2>
 
           {pinnedTrackers.length === 0 ? (
-            <p className="py-1 text-xs" style={{ color: "var(--ink-muted)" }}>
+            <p className="py-1 text-sm" style={{ color: "var(--ink-secondary)" }}>
               No pinned trackers (enable &ldquo;Show in Desktop
               Mini-Widget&rdquo;).
             </p>

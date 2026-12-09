@@ -197,7 +197,7 @@ export function WeeklySpreadView({
                         }
                       }}
                       placeholder="e.g. 2pm-4pm Study…"
-                      className="w-full rounded border px-2 py-1 text-xs focus:outline-none"
+                      className="w-full rounded border px-2.5 py-1.5 text-sm focus:outline-none"
                       style={{
                         backgroundColor: "var(--paper-elevated)",
                         borderColor: "var(--ink-accent)",
@@ -234,7 +234,7 @@ export function WeeklySpreadView({
                     return (
                       <li
                         key={entry.id}
-                        className="group flex items-start gap-1.5 text-xs"
+                        className="group flex items-start gap-1.5 text-sm"
                       >
                         <button
                           type="button"
@@ -244,7 +244,7 @@ export function WeeklySpreadView({
                           style={{
                             color:
                               done || dropped || migrated
-                                ? "var(--ink-muted)"
+                                ? "var(--ink-secondary)"
                                 : "var(--ink-primary)",
                           }}
                         >
@@ -253,7 +253,7 @@ export function WeeklySpreadView({
                         <div className="min-w-0 flex-1 leading-snug break-words">
                           {timeLabel && (
                             <span
-                              className="mr-1 font-mono text-[10px]"
+                              className="mr-1.5 font-mono text-xs"
                               style={{ color: "var(--ink-secondary)" }}
                             >
                               {timeLabel}
@@ -264,7 +264,7 @@ export function WeeklySpreadView({
                             style={{
                               color:
                                 done || dropped || migrated
-                                  ? "var(--ink-muted)"
+                                  ? "var(--ink-secondary)"
                                   : "var(--ink-primary)",
                             }}
                           >
@@ -284,19 +284,19 @@ export function WeeklySpreadView({
               >
                 <div className="mb-1 flex items-center justify-between">
                   <span
-                    className="font-mono text-[10px] tracking-wide uppercase"
-                    style={{ color: "var(--ink-muted)" }}
+                    className="font-mono text-[11px] font-semibold tracking-wide uppercase"
+                    style={{ color: "var(--ink-secondary)" }}
                   >
                     WNDT
                   </span>
                   {(wndStateByDate[day.dateKey] ?? "idle") !== "idle" && (
                     <span
-                      className="font-mono text-[10px]"
+                      className="font-mono text-[11px]"
                       style={{
                         color:
                           wndStateByDate[day.dateKey] === "unsaved"
                             ? "var(--ink-accent)"
-                            : "var(--ink-muted)",
+                            : "var(--ink-secondary)",
                       }}
                     >
                       {wndStateByDate[day.dateKey] === "unsaved"
@@ -316,14 +316,14 @@ export function WeeklySpreadView({
                   onEnterSave={() => saveDayWnd(day.dateKey)}
                   placeholder="Why not done today… (Enter)"
                   aria-label={`Why Not Done Today for ${day.dateKey}`}
-                  className="w-full rounded border px-2 py-1 text-[11px] leading-snug italic focus:ring-1 focus:outline-none"
+                  className="w-full rounded border px-2.5 py-1.5 text-sm leading-snug focus:ring-1 focus:outline-none"
                   style={{
                     backgroundColor: "var(--paper-surface)",
                     borderColor:
                       wndStateByDate[day.dateKey] === "unsaved"
                         ? "var(--ink-accent)"
-                        : "var(--paper-rule)",
-                    color: "var(--ink-secondary)",
+                        : "var(--paper-rule-strong)",
+                    color: "var(--ink-primary)",
                     ["--tw-ring-color" as string]: "var(--ink-accent)",
                   }}
                 />
@@ -346,18 +346,18 @@ export function WeeklySpreadView({
               style={{ borderColor: "var(--paper-rule)" }}
             >
               <h2
-                className="font-serif text-sm font-semibold"
+                className="font-serif text-[15px] font-semibold"
                 style={{ color: "var(--ink-primary)" }}
               >
                 Weekly Goals &amp; Review
               </h2>
               <span
-                className="font-mono text-[10px]"
+                className="font-mono text-[11px]"
                 style={{
                   color:
                     reviewSaveState === "unsaved"
                       ? "var(--ink-accent)"
-                      : "var(--ink-muted)",
+                      : "var(--ink-secondary)",
                 }}
               >
                 {reviewSaveState === "unsaved"
@@ -377,14 +377,14 @@ export function WeeklySpreadView({
                 return (
                   <li
                     key={goal.id}
-                    className="group flex items-start gap-1.5 text-xs"
+                    className="group flex items-start gap-1.5 text-sm"
                   >
                     <button
                       type="button"
                       onClick={() => toggleEntry(goal)}
                       className="-mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-bold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-elevated)]"
                       style={{
-                        color: done ? "var(--ink-muted)" : "var(--ink-accent)",
+                        color: done ? "var(--ink-secondary)" : "var(--ink-accent)",
                       }}
                     >
                       {done ? "×" : "*"}
@@ -395,7 +395,7 @@ export function WeeklySpreadView({
                       }`}
                       style={{
                         color: done
-                          ? "var(--ink-muted)"
+                          ? "var(--ink-secondary)"
                           : "var(--ink-primary)",
                       }}
                     >
@@ -422,10 +422,10 @@ export function WeeklySpreadView({
                 value={goalDraft}
                 onChange={(e) => setGoalDraft(e.target.value)}
                 placeholder="* Add weekly goal… (Enter)"
-                className="min-w-0 flex-1 rounded border px-2 py-1 text-xs focus:outline-none"
+                className="min-w-0 flex-1 rounded border px-2.5 py-1.5 text-sm focus:outline-none"
                 style={{
                   backgroundColor: "var(--paper-elevated)",
-                  borderColor: "var(--paper-rule)",
+                  borderColor: "var(--paper-rule-strong)",
                   color: "var(--ink-primary)",
                 }}
               />
@@ -433,24 +433,24 @@ export function WeeklySpreadView({
                 type="submit"
                 disabled={!goalDraft.trim()}
                 aria-label="Add weekly goal"
-                className="flex h-6 w-6 items-center justify-center rounded border disabled:opacity-40"
+                className="flex h-7 w-7 items-center justify-center rounded border disabled:opacity-40"
                 style={{
                   backgroundColor: "var(--paper-elevated)",
-                  borderColor: "var(--paper-rule)",
+                  borderColor: "var(--paper-rule-strong)",
                   color: "var(--ink-primary)",
                 }}
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-3.5 w-3.5" />
               </button>
             </form>
           </div>
 
           {/* 7th-Day Review Textareas */}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div>
               <label
                 htmlFor="weekly-achieved"
-                className="mb-0.5 block font-mono text-[10px] tracking-wide uppercase"
+                className="mb-1 block font-mono text-[11px] font-semibold tracking-wide uppercase"
                 style={{ color: "var(--ink-green-deep)" }}
               >
                 Achieved
@@ -464,10 +464,10 @@ export function WeeklySpreadView({
                 }
                 onEnterSave={() => saveReviewField("achieved_notes")}
                 placeholder="Wins & milestones… (Enter to save)"
-                className="w-full rounded border px-2 py-1 text-xs focus:outline-none"
+                className="w-full rounded border px-2.5 py-1.5 text-sm leading-relaxed focus:outline-none"
                 style={{
                   backgroundColor: "var(--paper-elevated)",
-                  borderColor: "var(--paper-rule)",
+                  borderColor: "var(--paper-rule-strong)",
                   color: "var(--ink-primary)",
                 }}
               />
@@ -476,7 +476,7 @@ export function WeeklySpreadView({
             <div>
               <label
                 htmlFor="weekly-missed"
-                className="mb-0.5 block font-mono text-[10px] tracking-wide uppercase"
+                className="mb-1 block font-mono text-[11px] font-semibold tracking-wide uppercase"
                 style={{ color: "var(--ink-red-deep)" }}
               >
                 Missed / Do Better Next Week
@@ -490,10 +490,10 @@ export function WeeklySpreadView({
                 }
                 onEnterSave={() => saveReviewField("missed_next_week_notes")}
                 placeholder="Adjustments for next week… (Enter to save)"
-                className="w-full rounded border px-2 py-1 text-xs focus:outline-none"
+                className="w-full rounded border px-2.5 py-1.5 text-sm leading-relaxed focus:outline-none"
                 style={{
                   backgroundColor: "var(--paper-elevated)",
-                  borderColor: "var(--paper-rule)",
+                  borderColor: "var(--paper-rule-strong)",
                   color: "var(--ink-primary)",
                 }}
               />

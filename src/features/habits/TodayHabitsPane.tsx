@@ -694,14 +694,14 @@ function TrackerCard({
         <div className="mt-2.5 border-t pt-2" style={{ borderColor: "var(--paper-rule)" }}>
           <div className="mb-1 flex items-center justify-between">
             <span
-              className="font-mono text-[10px] tracking-wide uppercase"
-              style={{ color: "var(--ink-muted)" }}
+              className="font-mono text-[11px] font-semibold tracking-wide uppercase"
+              style={{ color: "var(--ink-secondary)" }}
             >
               Observation Note
             </span>
             {noteDirty && (
               <span
-                className="font-mono text-[10px]"
+                className="font-mono text-[11px]"
                 style={{ color: "var(--ink-accent)" }}
               >
                 Unsaved · press Enter
@@ -715,13 +715,13 @@ function TrackerCard({
             onEnterSave={commitNote}
             placeholder="Daily observation note… (Enter to save)"
             aria-label={`${tracker.name} observation note`}
-            className="w-full rounded border px-2.5 py-1 text-xs italic focus:outline-none"
+            className="w-full rounded border px-2.5 py-1.5 text-sm focus:outline-none"
             style={{
               backgroundColor: "var(--paper-bg)",
               borderColor: noteDirty
                 ? "var(--ink-accent)"
-                : "var(--paper-rule)",
-              color: "var(--ink-secondary)",
+                : "var(--paper-rule-strong)",
+              color: "var(--ink-primary)",
             }}
           />
         </div>

@@ -174,14 +174,14 @@ export function MonthMiniCard({
             return (
               <li
                 key={entry.id}
-                className="paper-row group flex items-start gap-2 py-1 text-xs"
+                className="paper-row group flex items-start gap-2 py-1 text-sm"
               >
                 <button
                   type="button"
                   onClick={() => onToggleMilestone(entry)}
                   className="-mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent font-mono text-base font-semibold transition-colors hover:border-[var(--paper-rule-strong)] hover:bg-[var(--paper-surface)]"
                   style={{
-                    color: done ? "var(--ink-muted)" : "var(--ink-accent)",
+                    color: done ? "var(--ink-secondary)" : "var(--ink-accent)",
                   }}
                 >
                   {done ? "×" : entry.entry_type === "note" ? "–" : "○"}
@@ -191,7 +191,7 @@ export function MonthMiniCard({
                     done ? "paper-strike" : ""
                   }`}
                   style={{
-                    color: done ? "var(--ink-muted)" : "var(--ink-primary)",
+                    color: done ? "var(--ink-secondary)" : "var(--ink-primary)",
                   }}
                 >
                   {entry.content}
@@ -217,7 +217,7 @@ export function MonthMiniCard({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Add milestone or exam… (Enter)"
-            className="min-w-0 flex-1 border-b bg-transparent py-1 text-xs focus:outline-none"
+            className="min-w-0 flex-1 border-b bg-transparent py-1.5 text-sm focus:outline-none"
             style={{
               borderColor: "var(--paper-rule)",
               color: "var(--ink-primary)",
@@ -227,14 +227,14 @@ export function MonthMiniCard({
             type="submit"
             disabled={!draft.trim()}
             aria-label={`Add milestone to ${monthName}`}
-            className="flex h-6 w-6 items-center justify-center rounded border disabled:opacity-35"
+            className="flex h-7 w-7 items-center justify-center rounded border disabled:opacity-35"
             style={{
               backgroundColor: "var(--paper-surface)",
               borderColor: "var(--paper-rule)",
               color: "var(--ink-secondary)",
             }}
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-3.5 w-3.5" />
           </button>
         </form>
       </div>
@@ -248,19 +248,19 @@ export function MonthMiniCard({
           onEnterSave={() => onThemeSave(monthKey)}
           placeholder="Monthly theme / mindset… (Enter to save)"
           aria-label={`${monthName} theme note`}
-          className="w-full rounded border px-2.5 py-1.5 text-xs italic focus:outline-none"
+          className="w-full rounded border px-2.5 py-1.5 text-sm focus:outline-none"
           style={{
             backgroundColor: "var(--paper-surface)",
             borderColor:
               themeState === "unsaved"
                 ? "var(--ink-accent)"
-                : "var(--paper-rule)",
-            color: "var(--ink-secondary)",
+                : "var(--paper-rule-strong)",
+            color: "var(--ink-primary)",
           }}
         />
         {themeState !== "idle" && (
           <p
-            className="mt-0.5 text-right font-mono text-[10px]"
+            className="mt-0.5 text-right font-mono text-[11px]"
             style={{
               color:
                 themeState === "unsaved"
