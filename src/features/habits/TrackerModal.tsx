@@ -64,8 +64,9 @@ export function TrackerModal({
     setError(null);
     if (editingTracker) {
       const cfg = parseTrackerConfig(editingTracker.config_json);
+      const polarity = getTrackerPolarity(cfg);
       setName(editingTracker.name);
-      setHabitPolarity(getTrackerPolarity(cfg));
+      setHabitPolarity(polarity);
       setMetricType(editingTracker.metric_type);
       if (editingTracker.target_value !== null) {
         setTargetInput(
@@ -76,7 +77,9 @@ export function TrackerModal({
       } else {
         setTargetInput("");
       }
-      setTargetDirection(cfg.targetDirection ?? "gte");
+      setTargetDirection(
+        cfg.targetDirection ?? (polarity === "avoid" ? "lte" : "gte")
+      );
       setUnit(editingTracker.unit);
       setIsEveningRollover(Boolean(cfg.isEveningRollover));
       setCountdownDate(cfg.countdownDate ?? "");
@@ -335,10 +338,10 @@ export function TrackerModal({
                 type="button"
                 aria-pressed={habitPolarity === "build"}
                 onClick={() => {
-                  setHabitPolarity("build");
-                  if (targetDirection === "lte" && metricType === "boolean") {
+                  if (habitPolarity === "avoid") {
                     setTargetDirection("gte");
                   }
+                  setHabitPolarity("build");
                 }}
                 className="rounded border px-3 py-1.5 text-xs font-medium transition-colors"
                 style={{

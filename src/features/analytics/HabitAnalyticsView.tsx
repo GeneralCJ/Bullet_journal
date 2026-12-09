@@ -407,7 +407,11 @@ export function HabitAnalyticsView({
                         />
                         <Bar
                           dataKey="adherencePercent"
-                          name="Completion"
+                          name={
+                            config.habitPolarity === "avoid"
+                              ? "Clean Rate"
+                              : "Completion"
+                          }
                           fill="var(--ink-green-deep)"
                           radius={[3, 3, 0, 0]}
                         />

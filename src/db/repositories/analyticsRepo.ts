@@ -585,10 +585,20 @@ export async function getTrackerKpiSummary(
     [tracker.id, bounds.startDate, bounds.endDate]
   );
 
-  const metDates = rows
-    .filter((r) => isGoalMetForValue(tracker, config, Number(r.value)))
-    .map((r) => r.log_date);
-  const streaks = computeStreaksFromActiveDates(metDates, anchorDate);
+  const metDates: string[] = [];
+  const failedDates: string[] = [];
+  for (const r of rows) {
+    if (isGoalMetForValue(tracker, config, Number(r.value))) {
+      metDates.push(r.log_date);
+    } else {
+      failedDates.push(r.log_date);
+    }
+  }
+  const streaks = computeStreaksFromActiveDates(
+    metDates,
+    anchorDate,
+    failedDates
+  );
   const isAvoid = config.habitPolarity === "avoid";
   const adherencePercent = isAvoid
     ? rows.length > 0

@@ -190,7 +190,8 @@ export function TrackerSheetModal({
 
     switch (selectedTracker.metric_type) {
       case "boolean":
-        return log.value >= 1 ? "×" : "";
+        if (log.value >= 1) return "×";
+        return config.habitPolarity === "avoid" ? "!" : "";
       case "count":
       case "number":
         return String(log.value);

@@ -22,7 +22,10 @@ import type {
   TrackerStackEvent,
 } from "../../db/types";
 import { addDaysToDateKey } from "../../shared/dateUtils";
-import { isGoalMetForValue } from "../../shared/analyticsUtils";
+import {
+  computeStreaksFromActiveDates,
+  isGoalMetForValue,
+} from "../../shared/analyticsUtils";
 import {
   getCurrentMinutesFromMidnight,
   parseHHMMToMinutes,
@@ -35,21 +38,18 @@ function computeTrackerStreak(
   anchorDate: string
 ): number {
   const cfg = parseTrackerConfig(tracker.config_json);
-  const checkedDates = new Set(
-    logs
-      .filter((l) => isGoalMetForValue(tracker, cfg, l.value))
-      .map((l) => l.log_date)
-  );
-  let cursor = checkedDates.has(anchorDate)
-    ? anchorDate
-    : addDaysToDateKey(anchorDate, -1);
-  let streak = 0;
-  for (let i = 0; i < 90; i++) {
-    if (!checkedDates.has(cursor)) break;
-    streak++;
-    cursor = addDaysToDateKey(cursor, -1);
+  const metDates: string[] = [];
+  const failedDates: string[] = [];
+  for (const l of logs) {
+    if (l.value === null) continue;
+    if (isGoalMetForValue(tracker, cfg, l.value)) {
+      metDates.push(l.log_date);
+    } else {
+      failedDates.push(l.log_date);
+    }
   }
-  return streak;
+  return computeStreaksFromActiveDates(metDates, anchorDate, failedDates)
+    .currentStreak;
 }
 
 export function useHabits(logDate: string) {

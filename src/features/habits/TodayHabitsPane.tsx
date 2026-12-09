@@ -597,7 +597,7 @@ function TrackerCard({
               className="font-mono text-[11px]"
               style={{ color: "var(--ink-muted)" }}
             >
-              Target {config.targetDirection === "lte" ? "<=" : ">="}{" "}
+              Target {isLteTarget ? "<=" : ">="}{" "}
               {formatMinutes(tracker.target_value)}
             </span>
           )}

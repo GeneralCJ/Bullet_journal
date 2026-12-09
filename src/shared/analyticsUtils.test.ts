@@ -136,4 +136,24 @@ describe("analyticsUtils", () => {
       "var(--ink-red-deep)"
     );
   });
+
+  it("breaks currentStreak immediately when anchorDate has an explicit failed/slipped log", () => {
+    // Untouched today (2026-12-07) keeps yesterday's streak (Dec 5 & Dec 6 = 2)
+    const unloggedToday = computeStreaksFromActiveDates(
+      ["2026-12-05", "2026-12-06"],
+      "2026-12-07",
+      []
+    );
+    expect(unloggedToday.currentStreak).toBe(2);
+    expect(unloggedToday.bestStreak).toBe(2);
+
+    // Explicit slip logged today (2026-12-07 in failedDates) breaks currentStreak to 0
+    const slippedToday = computeStreaksFromActiveDates(
+      ["2026-12-05", "2026-12-06"],
+      "2026-12-07",
+      ["2026-12-07"]
+    );
+    expect(slippedToday.currentStreak).toBe(0);
+    expect(slippedToday.bestStreak).toBe(2);
+  });
 });

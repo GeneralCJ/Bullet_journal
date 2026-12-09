@@ -88,7 +88,8 @@ export function getAnalyticsDateBounds(
 
 export function computeStreaksFromActiveDates(
   activeDates: string[],
-  anchorDate: string
+  anchorDate: string,
+  failedDates: string[] = []
 ): { currentStreak: number; bestStreak: number } {
   const uniqueSorted = Array.from(new Set(activeDates)).sort();
   if (uniqueSorted.length === 0) {
@@ -96,15 +97,19 @@ export function computeStreaksFromActiveDates(
   }
 
   const dateSet = new Set(uniqueSorted);
-  let cursor = dateSet.has(anchorDate)
-    ? anchorDate
-    : addDaysToDateKey(anchorDate, -1);
-
+  const failedSet = new Set(failedDates);
   let currentStreak = 0;
-  for (let i = 0; i < 400; i++) {
-    if (!dateSet.has(cursor)) break;
-    currentStreak++;
-    cursor = addDaysToDateKey(cursor, -1);
+
+  if (!failedSet.has(anchorDate)) {
+    let cursor = dateSet.has(anchorDate)
+      ? anchorDate
+      : addDaysToDateKey(anchorDate, -1);
+
+    for (let i = 0; i < 400; i++) {
+      if (!dateSet.has(cursor)) break;
+      currentStreak++;
+      cursor = addDaysToDateKey(cursor, -1);
+    }
   }
 
   let bestStreak = 1;
