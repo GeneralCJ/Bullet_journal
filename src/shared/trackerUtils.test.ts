@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  AVOID_STARTER_TEMPLATES,
   formatCountdownBadge,
   formatDuration,
   getDaysRemaining,
+  getTrackerPolarity,
   isValidCalendarDay,
   parseHHMMToMinutes,
   parseTrackerConfig,
@@ -61,5 +63,22 @@ describe("trackerUtils", () => {
 
   it("includes all 7 starter templates", () => {
     expect(TRACKER_STARTER_TEMPLATES).toHaveLength(7);
+  });
+
+  it("parses habitPolarity and provides avoid starter templates", () => {
+    expect(getTrackerPolarity(parseTrackerConfig("{}"))).toBe("build");
+    const avoidCfg = parseTrackerConfig(
+      JSON.stringify({ habitPolarity: "avoid", targetDirection: "lte" })
+    );
+    expect(avoidCfg.habitPolarity).toBe("avoid");
+    expect(getTrackerPolarity(avoidCfg)).toBe("avoid");
+    expect(AVOID_STARTER_TEMPLATES.some((t) => t.name === "Alcohol-Free")).toBe(
+      true
+    );
+    expect(
+      AVOID_STARTER_TEMPLATES.every(
+        (t) => t.config.habitPolarity === "avoid" && t.showInWidget
+      )
+    ).toBe(true);
   });
 });

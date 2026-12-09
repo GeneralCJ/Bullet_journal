@@ -14,6 +14,8 @@ export type MetricType =
   | "duration"
   | "stack";
 
+export type HabitPolarity = "build" | "avoid";
+
 export type PaperTheme = "light" | "dark";
 
 export type DbChangeDomain =
@@ -93,6 +95,7 @@ export interface TrackerStackItem {
 }
 
 export interface TrackerConfig {
+  habitPolarity?: HabitPolarity;
   targetDirection?: "gte" | "lte";
   isEveningRollover?: boolean;
   countdownDate?: string | null;

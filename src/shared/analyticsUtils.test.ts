@@ -5,6 +5,7 @@ import {
   formatRolloverAxisTick,
   getAnalyticsDateBounds,
   getAnalyticsMonthKeys,
+  getHeatmapCellAppearance,
   isGoalMetForValue,
   normalizeRolloverMinutes,
 } from "./analyticsUtils";
@@ -87,5 +88,52 @@ describe("analyticsUtils", () => {
         30 // 00:30 (shifted to 1470 > 1410) -> NOT met
       )
     ).toBe(false);
+  });
+
+  it("evaluates avoid habits and lte limits for goal satisfaction and heatmap appearance", () => {
+    const avoidBoolTracker: Tracker = {
+      ...baseTracker,
+      id: "t-avoid",
+      name: "Alcohol-Free",
+      metric_type: "boolean",
+      target_value: 1,
+    };
+    const avoidCfg = { habitPolarity: "avoid" as const };
+
+    expect(isGoalMetForValue(avoidBoolTracker, avoidCfg, 1)).toBe(true);
+    expect(isGoalMetForValue(avoidBoolTracker, avoidCfg, 0)).toBe(false);
+    expect(isGoalMetForValue(avoidBoolTracker, avoidCfg, null)).toBe(false);
+
+    const cleanCell = getHeatmapCellAppearance(avoidBoolTracker, avoidCfg, 1);
+    expect(cleanCell.bgColor).toBe("var(--ink-green-deep)");
+    expect(cleanCell.label).toBe("Stayed Clean");
+    expect(cleanCell.isDarkFill).toBe(true);
+
+    const slippedCell = getHeatmapCellAppearance(avoidBoolTracker, avoidCfg, 0);
+    expect(slippedCell.bgColor).toBe("var(--ink-red-deep)");
+    expect(slippedCell.label).toBe("Slipped");
+    expect(slippedCell.isDarkFill).toBe(true);
+
+    const emptyCell = getHeatmapCellAppearance(avoidBoolTracker, avoidCfg, null);
+    expect(emptyCell.bgColor).toBe("var(--ink-neutral)");
+    expect(emptyCell.isDarkFill).toBe(false);
+
+    const limitCountTracker: Tracker = {
+      ...baseTracker,
+      id: "t-limit",
+      name: "Drinks Limit",
+      metric_type: "count",
+      target_value: 0,
+      unit: "drinks",
+    };
+    const limitCfg = { habitPolarity: "avoid" as const, targetDirection: "lte" as const };
+    expect(isGoalMetForValue(limitCountTracker, limitCfg, 0)).toBe(true);
+    expect(isGoalMetForValue(limitCountTracker, limitCfg, 2)).toBe(false);
+    expect(getHeatmapCellAppearance(limitCountTracker, limitCfg, 0).bgColor).toBe(
+      "var(--ink-green-deep)"
+    );
+    expect(getHeatmapCellAppearance(limitCountTracker, limitCfg, 2).bgColor).toBe(
+      "var(--ink-red-deep)"
+    );
   });
 });

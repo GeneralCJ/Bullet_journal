@@ -2,6 +2,7 @@ import type { Tracker, TrackerConfig } from "../db/types";
 import { addMonthsToMonthKey } from "./calendarUtils";
 import { addDaysToDateKey, parseLocalDateKey } from "./dateUtils";
 import { formatMinutes } from "./timeParser";
+import { formatDuration } from "./trackerUtils";
 
 export type AnalyticsRange = "1M" | "6M" | "1Y";
 
@@ -121,6 +122,12 @@ export function computeStreaksFromActiveDates(
   return { currentStreak, bestStreak };
 }
 
+export interface HeatmapCellAppearance {
+  bgColor: string;
+  label: string;
+  isDarkFill: boolean;
+}
+
 export function isGoalMetForValue(
   tracker: Tracker,
   config: TrackerConfig,
@@ -129,11 +136,12 @@ export function isGoalMetForValue(
   if (value === null) return false;
   if (tracker.metric_type === "boolean") return value >= 1;
 
+  const isAvoid = config.habitPolarity === "avoid";
   if (tracker.target_value === null) {
-    return value > 0;
+    return isAvoid ? value === 0 : value > 0;
   }
 
-  const dir = config.targetDirection ?? "gte";
+  const dir = config.targetDirection ?? (isAvoid ? "lte" : "gte");
   if (tracker.metric_type === "time") {
     const normVal = normalizeRolloverMinutes(value, config.isEveningRollover);
     const normTarget = normalizeRolloverMinutes(
@@ -146,4 +154,101 @@ export function isGoalMetForValue(
   return dir === "lte"
     ? value <= tracker.target_value
     : value >= tracker.target_value;
+}
+
+export function getHeatmapCellAppearance(
+  tracker: Tracker,
+  config: TrackerConfig,
+  value: number | null
+): HeatmapCellAppearance {
+  const isAvoid = config.habitPolarity === "avoid";
+  if (value === null) {
+    return {
+      bgColor: "var(--ink-neutral)",
+      label: isAvoid ? "No check-in" : "No log",
+      isDarkFill: false,
+    };
+  }
+
+  if (tracker.metric_type === "boolean") {
+    if (isAvoid) {
+      return value >= 1
+        ? {
+            bgColor: "var(--ink-green-deep)",
+            label: "Stayed Clean",
+            isDarkFill: true,
+          }
+        : {
+            bgColor: "var(--ink-red-deep)",
+            label: "Slipped",
+            isDarkFill: true,
+          };
+    }
+
+    return value >= 1
+      ? {
+          bgColor: "var(--ink-green-deep)",
+          label: "Completed",
+          isDarkFill: true,
+        }
+      : {
+          bgColor: "var(--ink-neutral)",
+          label: "Not completed",
+          isDarkFill: false,
+        };
+  }
+
+  const formattedValue =
+    tracker.metric_type === "duration"
+      ? formatDuration(value)
+      : tracker.metric_type === "time"
+        ? formatMinutes(((Math.round(value) % 1440) + 1440) % 1440)
+        : `${value}${tracker.unit ? ` ${tracker.unit}` : ""}`;
+
+  const dir = config.targetDirection ?? (isAvoid ? "lte" : "gte");
+  const target = tracker.target_value ?? (isAvoid ? 0 : 1);
+
+  if (dir === "lte") {
+    if (isGoalMetForValue(tracker, config, value)) {
+      return {
+        bgColor: "var(--ink-green-deep)",
+        label: formattedValue,
+        isDarkFill: true,
+      };
+    }
+    const hardSlip = isAvoid || (target > 0 && value > target * 1.25);
+    return {
+      bgColor: hardSlip ? "var(--ink-red-deep)" : "var(--ink-red-soft)",
+      label: formattedValue,
+      isDarkFill: hardSlip,
+    };
+  }
+
+  const ratio = target > 0 ? value / target : value > 0 ? 1 : 0;
+  if (ratio >= 1) {
+    return {
+      bgColor: "var(--ink-green-deep)",
+      label: formattedValue,
+      isDarkFill: true,
+    };
+  }
+  if (ratio >= 0.5) {
+    return {
+      bgColor: "var(--ink-green-soft)",
+      label: formattedValue,
+      isDarkFill: false,
+    };
+  }
+  if (value > 0) {
+    return {
+      bgColor: "var(--ink-red-soft)",
+      label: formattedValue,
+      isDarkFill: false,
+    };
+  }
+  return {
+    bgColor: "var(--ink-neutral)",
+    label: formattedValue,
+    isDarkFill: false,
+  };
 }

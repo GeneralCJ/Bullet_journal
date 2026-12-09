@@ -1,4 +1,9 @@
-import type { MetricType, TrackerConfig, TrackerStackItem } from "../db/types";
+import type {
+  HabitPolarity,
+  MetricType,
+  TrackerConfig,
+  TrackerStackItem,
+} from "../db/types";
 import { getDaysInMonthCount } from "./calendarUtils";
 import { parseLocalDateKey } from "./dateUtils";
 
@@ -7,6 +12,13 @@ export function parseTrackerConfig(configJson: string): TrackerConfig {
   try {
     const parsed = JSON.parse(configJson) as Partial<TrackerConfig>;
     const config: TrackerConfig = {};
+
+    if (
+      parsed.habitPolarity === "build" ||
+      parsed.habitPolarity === "avoid"
+    ) {
+      config.habitPolarity = parsed.habitPolarity;
+    }
 
     if (
       parsed.targetDirection === "gte" ||
@@ -48,6 +60,10 @@ export function parseTrackerConfig(configJson: string): TrackerConfig {
 
 export function stringifyTrackerConfig(config: TrackerConfig): string {
   return JSON.stringify(config);
+}
+
+export function getTrackerPolarity(config: TrackerConfig): HabitPolarity {
+  return config.habitPolarity === "avoid" ? "avoid" : "build";
 }
 
 export function getDaysRemaining(
@@ -186,5 +202,40 @@ export const TRACKER_STARTER_TEMPLATES: TrackerTemplate[] = [
         { key: "T", label: "Tretinoin", cadence: "periodic" },
       ],
     },
+  },
+];
+
+export const AVOID_STARTER_TEMPLATES: TrackerTemplate[] = [
+  {
+    name: "Alcohol-Free",
+    metricType: "boolean",
+    targetValue: 1,
+    unit: "",
+    showInWidget: true,
+    config: { habitPolarity: "avoid", targetDirection: "lte" },
+  },
+  {
+    name: "No Smoking / Vaping",
+    metricType: "boolean",
+    targetValue: 1,
+    unit: "",
+    showInWidget: true,
+    config: { habitPolarity: "avoid", targetDirection: "lte" },
+  },
+  {
+    name: "No Junk Food / Sugar",
+    metricType: "boolean",
+    targetValue: 1,
+    unit: "",
+    showInWidget: true,
+    config: { habitPolarity: "avoid", targetDirection: "lte" },
+  },
+  {
+    name: "No Doomscrolling",
+    metricType: "duration",
+    targetValue: 30,
+    unit: "min",
+    showInWidget: true,
+    config: { habitPolarity: "avoid", targetDirection: "lte" },
   },
 ];

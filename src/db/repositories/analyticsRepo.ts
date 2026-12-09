@@ -338,7 +338,11 @@ export async function getMonthlyAdherenceSummary(
     [tracker.id, bounds.startDate, bounds.endDate]
   );
 
-  const monthBuckets = new Map<string, { met: number; total: number }>();
+  const isAvoid = config.habitPolarity === "avoid";
+  const monthBuckets = new Map<
+    string,
+    { met: number; total: number; logged: number }
+  >();
   const totalDays = getInclusiveDayCount(bounds.startDate, bounds.endDate);
 
   for (let i = 0; i < totalDays; i++) {
@@ -346,14 +350,16 @@ export async function getMonthlyAdherenceSummary(
     const mk = dk.slice(0, 7);
     const existing = monthBuckets.get(mk);
     if (existing) existing.total++;
-    else monthBuckets.set(mk, { met: 0, total: 1 });
+    else monthBuckets.set(mk, { met: 0, total: 1, logged: 0 });
   }
 
   for (const r of rows) {
+    const mk = r.log_date.slice(0, 7);
+    const bucket = monthBuckets.get(mk);
+    if (!bucket) continue;
+    bucket.logged++;
     if (isGoalMetForValue(tracker, config, Number(r.value))) {
-      const mk = r.log_date.slice(0, 7);
-      const bucket = monthBuckets.get(mk);
-      if (bucket) bucket.met++;
+      bucket.met++;
     }
   }
 
@@ -375,12 +381,17 @@ export async function getMonthlyAdherenceSummary(
         "Nov",
         "Dec",
       ][monthIndex0];
+      const denominator = isAvoid ? counts.logged : counts.total;
+      const adherencePercent =
+        isAvoid && counts.logged === 0
+          ? 0
+          : Math.round((counts.met / Math.max(1, denominator)) * 100);
       return {
         periodKey: mk,
         label: shortMonth ?? mk,
         metDays: counts.met,
         totalDays: counts.total,
-        adherencePercent: Math.round((counts.met / Math.max(1, counts.total)) * 100),
+        adherencePercent,
       };
     });
 }
@@ -578,9 +589,12 @@ export async function getTrackerKpiSummary(
     .filter((r) => isGoalMetForValue(tracker, config, Number(r.value)))
     .map((r) => r.log_date);
   const streaks = computeStreaksFromActiveDates(metDates, anchorDate);
-  const adherencePercent = Math.round(
-    (metDates.length / Math.max(1, totalDays)) * 100
-  );
+  const isAvoid = config.habitPolarity === "avoid";
+  const adherencePercent = isAvoid
+    ? rows.length > 0
+      ? Math.round((metDates.length / rows.length) * 100)
+      : 0
+    : Math.round((metDates.length / Math.max(1, totalDays)) * 100);
 
   let periodStatLabel = "Period Avg";
   let periodStatValue = "—";
@@ -591,8 +605,10 @@ export async function getTrackerKpiSummary(
       periodStatLabel = "Period Total";
       periodStatValue = formatDuration(sum);
     } else if (tracker.metric_type === "boolean") {
-      periodStatLabel = "Days Completed";
-      periodStatValue = `${metDates.length} / ${totalDays}d`;
+      periodStatLabel = isAvoid ? "Clean Days" : "Days Completed";
+      periodStatValue = isAvoid
+        ? `${metDates.length} / ${rows.length} logged`
+        : `${metDates.length} / ${totalDays}d`;
     } else if (tracker.metric_type === "count") {
       const sum = rows.reduce((acc, r) => acc + Number(r.value), 0);
       periodStatLabel = "Period Total";
