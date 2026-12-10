@@ -26,6 +26,7 @@ export type DbChangeDomain =
   | "weekly_reviews"
   | "habits"
   | "settings"
+  | "pomodoro"
   | "all";
 
 export interface Collection {
@@ -160,4 +161,64 @@ export interface ParsedRapidInput {
   startTime: number | null;
   endTime: number | null;
   content: string;
+}
+
+export type PomodoroMode = "focus" | "break";
+
+export type PomodoroStatus = "idle" | "running" | "paused";
+
+export interface PomodoroSession {
+  id: string;
+  log_date: string;
+  mode: PomodoroMode;
+  label: string;
+  planned_seconds: number;
+  actual_seconds: number;
+  completed_full_round: number;
+  started_at: string;
+  ended_at: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface PomodoroRuntimeState {
+  status: PomodoroStatus;
+  phase: PomodoroMode;
+  focusMinutes: number;
+  breakMinutes: number;
+  autoSwitch: boolean;
+  soundEnabled: boolean;
+  label: string;
+  plannedSeconds: number;
+  phaseStartedEpochMs: number | null;
+  targetEndEpochMs: number | null;
+  pausedRemainingSec: number | null;
+  startedAtIso: string | null;
+}
+
+export interface PomodoroCompletedEvent {
+  sessionId: string;
+  logDate: string;
+  mode: PomodoroMode;
+  label: string;
+  plannedSeconds: number;
+  actualSeconds: number;
+  completedFullRound: boolean;
+  startedAt: string;
+  endedAt: string;
+  nextPhaseStarted: boolean;
+  soundEnabled: boolean;
+}
+
+export interface PomodoroDayStats {
+  totalFocusSeconds: number;
+  completedRounds: number;
+  partialSessions: number;
+}
+
+export interface PomodoroDailyRollup {
+  logDate: string;
+  focusSeconds: number;
+  completedRounds: number;
 }

@@ -4,12 +4,15 @@ import { RestoreConfirmModal } from "./features/backup/RestoreConfirmModal";
 import { useBackup } from "./features/backup/useBackup";
 import { CollectionsModal } from "./features/collections/CollectionsModal";
 import { useCollections } from "./features/collections/useCollections";
+import { ClockView } from "./features/clock/ClockView";
+import { usePomodoro } from "./features/clock/usePomodoro";
 import { DailyLogView } from "./features/daily-log/DailyLogView";
 import { DayQualityView } from "./features/day-quality/DayQualityView";
 import { FutureLogView } from "./features/future-log/FutureLogView";
 import { MonthlyLogView } from "./features/monthly-log/MonthlyLogView";
 import { getMonthKeyFromDate } from "./shared/calendarUtils";
 import { getTodayDateKey } from "./shared/dateUtils";
+import { formatCountdownMMSS } from "./shared/pomodoroUtils";
 import { PaperHeader, type NotebookTab } from "./shared/PaperHeader";
 import { EndpaperBackdrop } from "./shared/EndpaperMotif";
 import { useColourPalette } from "./shared/useColourPalette";
@@ -65,6 +68,7 @@ export function App() {
   const [autostartError, setAutostartError] = useState<string | null>(null);
   const [startupPromptOpen, setStartupPromptOpen] = useState(false);
   const backup = useBackup();
+  const pomodoro = usePomodoro();
 
   useEffect(() => {
     const syncVisibility = () => {
@@ -193,6 +197,8 @@ export function App() {
         }}
         onOpenCollections={() => setCollectionsModalOpen(true)}
         collectionCount={activeCollections.length}
+        pomodoroActive={pomodoro.runtime.status !== "idle"}
+        pomodoroCountdown={formatCountdownMMSS(pomodoro.remainingSeconds)}
         backup={{
           staleness: backup.staleness,
           syncStatus: backup.syncStatus,
@@ -265,6 +271,12 @@ export function App() {
               anchorMonthKey={selectedMonthKey}
               onSelectDate={openDateInDailyLog}
             />
+          </div>
+        )}
+
+        {visitedTabs.has("clock") && (
+          <div className={activeTab === "clock" ? "" : "hidden"}>
+            <ClockView pomodoro={pomodoro} />
           </div>
         )}
       </div>

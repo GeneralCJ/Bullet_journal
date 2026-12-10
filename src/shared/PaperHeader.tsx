@@ -31,7 +31,8 @@ export type NotebookTab =
   | "monthly"
   | "daily"
   | "analytics"
-  | "day-quality";
+  | "day-quality"
+  | "clock";
 
 export interface HeaderBackupProps {
   staleness: BackupStalenessInfo;
@@ -68,6 +69,8 @@ interface PaperHeaderProps {
   onToggleAutostart?: () => void;
   onOpenCollections: () => void;
   collectionCount: number;
+  pomodoroActive?: boolean;
+  pomodoroCountdown?: string;
   backup: HeaderBackupProps;
 }
 
@@ -95,6 +98,8 @@ export function PaperHeader({
   onToggleAutostart,
   onOpenCollections,
   collectionCount,
+  pomodoroActive = false,
+  pomodoroCountdown,
   backup,
 }: PaperHeaderProps) {
   const [backupOpen, setBackupOpen] = useState(false);
@@ -175,6 +180,7 @@ export function PaperHeader({
                 { id: "daily", label: "Daily Log" },
                 { id: "analytics", label: "Habits" },
                 { id: "day-quality", label: "Day Quality" },
+                { id: "clock", label: "Clock" },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -184,7 +190,7 @@ export function PaperHeader({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onSelectTab(tab.id)}
-                  className={`border-b-2 px-2.5 py-1 text-sm transition-colors ${
+                  className={`flex items-center gap-1.5 border-b-2 px-2.5 py-1 text-sm transition-colors ${
                     active ? "font-medium" : "hover:opacity-80"
                   }`}
                   style={{
@@ -195,6 +201,18 @@ export function PaperHeader({
                   }}
                 >
                   {tab.label}
+                  {tab.id === "clock" && pomodoroActive && pomodoroCountdown && (
+                    <span
+                      className="rounded border px-1 py-0.5 font-mono text-[10px] leading-none tabular-nums"
+                      style={{
+                        backgroundColor: "var(--paper-elevated)",
+                        borderColor: "var(--ink-accent)",
+                        color: "var(--ink-accent)",
+                      }}
+                    >
+                      {pomodoroCountdown}
+                    </span>
+                  )}
                 </button>
               );
             })}

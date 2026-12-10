@@ -1,4 +1,5 @@
 mod backup;
+mod pomodoro;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, WindowEvent};
@@ -106,12 +107,23 @@ pub fn run() {
     let args: Vec<String> = std::env::args().collect();
     let launched_at_startup = is_autostart_args(&args);
 
-    let migrations = vec![Migration {
-        version: 1,
-        description: "create_initial_sync_ready_schema",
-        sql: include_str!("../migrations/001_init.sql"),
-        kind: MigrationKind::Up,
-    }];
+    let migrations = vec![
+        Migration {
+            version: 1,
+            description: "create_initial_sync_ready_schema",
+            sql: include_str!("../migrations/001_init.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 2,
+            description: "create_pomodoro_sessions",
+            sql: include_str!("../migrations/002_pomodoro.sql"),
+            kind: MigrationKind::Up,
+        },
+    ];
+
+    let pomodoro_manager = pomodoro::PomodoroManager::new();
+    let pomodoro_for_setup = pomodoro_manager.clone();
 
     let mut builder = tauri::Builder::default();
 
@@ -136,6 +148,7 @@ pub fn run() {
         .manage(AutostartState {
             widget_launch_pending: AtomicBool::new(launched_at_startup),
         })
+        .manage(pomodoro_manager)
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
@@ -148,6 +161,16 @@ pub fn run() {
             backup::restore_database_snapshot,
             consume_autostart_widget_launch,
             close_widget_or_quit,
+            pomodoro::pomodoro_get_state,
+            pomodoro::pomodoro_hydrate_config,
+            pomodoro::pomodoro_set_config,
+            pomodoro::pomodoro_start,
+            pomodoro::pomodoro_pause,
+            pomodoro::pomodoro_resume,
+            pomodoro::pomodoro_finish_early,
+            pomodoro::pomodoro_reset,
+            pomodoro::pomodoro_get_pending_completed,
+            pomodoro::pomodoro_ack_completed,
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -232,6 +255,8 @@ pub fn run() {
                         "Warning: global shortcut Alt+Shift+B could not be registered: {err}"
                     );
                 }
+
+                pomodoro::spawn_background_watcher(app.handle().clone(), pomodoro_for_setup);
 
                 if !launched_at_startup {
                     show_main_window(app.handle());

@@ -20,6 +20,7 @@ Gemini 4 Hydrogen has a 1M token context window and fast execution, making it st
 | **M5** | `docs/plans/05-m5-desktop-widget.md` | Phase 1 (Offline) | **High** | Dual Tauri v2 windows, tray icon, global hotkey, cross-window sync |
 | **M6** | `docs/plans/06-m6-backup-sync-ready.md` | Phase 1 (Offline) | **High** | Async Rust `VACUUM INTO`, safe restore, `BackupProvider` interface |
 | **M7** | `docs/plans/07-m7-google-drive-backup.md` | Phase 2 (Cloud) | **High** | OAuth2 Loopback + PKCE, Windows Credential Manager, background weekly Drive backup & revision restore |
+| **M8** | `docs/plans/08-m8-pomodoro-clock.md` | Phase 1 (Offline) | **High** | Clock page + Pin-Bar background Pomodoro timer, fixed custom durations, Auto Loop vs Timer Only, Finish Early log, Hours & Rounds |
 
 ### Execution Rules
 1. **Start a fresh conversation for each milestone** so context compaction never strips architectural details.
@@ -35,6 +36,7 @@ Gemini 4 Hydrogen has a 1M token context window and fast execution, making it st
 - **M5:** `/plan /execute-milestone @docs/plans/05-m5-desktop-widget.md`
 - **M6:** `/plan /execute-milestone @docs/plans/06-m6-backup-sync-ready.md`
 - **M7:** `/plan /execute-milestone @docs/plans/07-m7-google-drive-backup.md`
+- **M8:** `/plan /execute-milestone @docs/plans/08-m8-pomodoro-clock.md`
 - **Any Future Idea (M8+):**
   1. In Chat A (High thinking): `/plan-new-feature <describe your idea, e.g., add a built-in Pomodoro timer linked to my study duration tracker>`
   2. Answer its clarifying questions and approve the generated `docs/plans/08-m8-<slug>.md`.

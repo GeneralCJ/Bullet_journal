@@ -11,7 +11,8 @@ export function DayQualityView({
   anchorMonthKey,
   onSelectDate,
 }: DayQualityViewProps) {
-  const { range, setRange, stats, loading } = useDayQuality(anchorMonthKey);
+  const { range, setRange, stats, pomodoroRollups, loading } =
+    useDayQuality(anchorMonthKey);
 
   return (
     <main className="paper-dots min-h-[calc(100vh-57px)] px-5 py-6">
@@ -52,6 +53,7 @@ export function DayQualityView({
           range={range}
           onRangeChange={setRange}
           stats={stats}
+          pomodoroRollups={pomodoroRollups}
           onSelectDate={onSelectDate}
         />
       </div>

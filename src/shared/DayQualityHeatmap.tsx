@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import type { DailyCompletionStat } from "../db/repositories/dayLogsRepo";
-import type { DayScoreResult, DayScoreValue } from "../db/types";
+import type {
+  DayScoreResult,
+  DayScoreValue,
+  PomodoroDailyRollup,
+} from "../db/types";
 import {
   getFutureMiniCalendarRows,
   getHeatmapMonths,
@@ -12,12 +16,17 @@ import {
 } from "./calendarUtils";
 import { calculateDayScore } from "./dayScore";
 import { addDaysToDateKey, formatDayHeader, parseLocalDateKey } from "./dateUtils";
+import {
+  formatStudyDuration,
+  summarizePomodoroRollups,
+} from "./pomodoroUtils";
 
 interface DayQualityHeatmapProps {
   anchorMonthKey: string;
   range: HeatmapRange;
   onRangeChange: (next: HeatmapRange) => void;
   stats: DailyCompletionStat[];
+  pomodoroRollups?: PomodoroDailyRollup[];
   onSelectDate: (dateKey: string) => void;
 }
 
@@ -35,6 +44,8 @@ interface HeatmapCellData {
   inRange: boolean;
   scoreResult: DayScoreResult;
   wndNote: string;
+  focusSeconds: number;
+  completedRounds: number;
 }
 
 export function DayQualityHeatmap({
@@ -42,6 +53,7 @@ export function DayQualityHeatmap({
   range,
   onRangeChange,
   stats,
+  pomodoroRollups = [],
   onSelectDate,
 }: DayQualityHeatmapProps) {
   const [hoveredCell, setHoveredCell] = useState<HeatmapCellData | null>(null);
@@ -59,12 +71,26 @@ export function DayQualityHeatmap({
     return map;
   }, [stats]);
 
+  const pomodoroMap = useMemo(() => {
+    const map = new Map<string, PomodoroDailyRollup>();
+    for (const r of pomodoroRollups) {
+      map.set(r.logDate, r);
+    }
+    return map;
+  }, [pomodoroRollups]);
+
+  const pomodoroTotals = useMemo(
+    () => summarizePomodoroRollups(pomodoroRollups),
+    [pomodoroRollups]
+  );
+
   const cells = useMemo<HeatmapCellData[]>(() => {
     const result: HeatmapCellData[] = [];
     let cursor = windowBounds.gridStartDate;
     // Safety bound <= 380 days
     for (let i = 0; i < 380; i++) {
       const stat = statsMap.get(cursor);
+      const pom = pomodoroMap.get(cursor);
       const scoreResult = calculateDayScore({
         completedTasks: stat?.completedTasks ?? 0,
         totalTasks: stat?.totalTasks ?? 0,
@@ -80,13 +106,15 @@ export function DayQualityHeatmap({
         inRange,
         scoreResult,
         wndNote: stat?.wndNote ?? "",
+        focusSeconds: pom?.focusSeconds ?? 0,
+        completedRounds: pom?.completedRounds ?? 0,
       });
 
       if (cursor === windowBounds.gridEndDate) break;
       cursor = addDaysToDateKey(cursor, 1);
     }
     return result;
-  }, [statsMap, windowBounds]);
+  }, [statsMap, pomodoroMap, windowBounds]);
 
   const summary = useMemo(() => {
     let green = 0;
@@ -148,6 +176,12 @@ export function DayQualityHeatmap({
             ·{" "}
             <span style={{ color: "var(--ink-muted)" }}>
               {summary.neutral} Rest/Empty
+            </span>
+            {" · "}
+            <span style={{ color: "var(--ink-primary)" }}>
+              Focus {formatStudyDuration(pomodoroTotals.totalFocusSeconds)} (
+              {pomodoroTotals.totalCompletedRounds}{" "}
+              {pomodoroTotals.totalCompletedRounds === 1 ? "round" : "rounds"})
             </span>
           </p>
         </div>
@@ -269,7 +303,7 @@ export function DayQualityHeatmap({
                               key={`${month.monthKey}-empty-${rIdx}-${cIdx}`}
                               className={
                                 isSingleMonth
-                                  ? "h-10"
+                                  ? "h-11"
                                   : isThreeMonth
                                     ? "h-7"
                                     : "h-5"
@@ -284,7 +318,7 @@ export function DayQualityHeatmap({
                               key={slot.dateKey}
                               className={
                                 isSingleMonth
-                                  ? "h-10"
+                                  ? "h-11"
                                   : isThreeMonth
                                     ? "h-7"
                                     : "h-5"
@@ -303,7 +337,7 @@ export function DayQualityHeatmap({
                             onFocus={() => setHoveredCell(cell)}
                             className={`flex items-center justify-center border font-mono transition-transform hover:scale-105 ${
                               isSingleMonth
-                                ? "h-10 flex-col rounded-[4px] text-xs font-medium"
+                                ? "h-11 flex-col rounded-[4px] text-xs font-medium"
                                 : isThreeMonth
                                   ? "h-7 rounded-[3px] text-[11px]"
                                   : "h-5 rounded-[3px] text-[9px]"
@@ -322,6 +356,11 @@ export function DayQualityHeatmap({
                               <span className="text-[9px] leading-none opacity-80">
                                 {cell.scoreResult.completedTasks}/
                                 {cell.scoreResult.totalTasks}
+                              </span>
+                            )}
+                            {isSingleMonth && cell.focusSeconds > 0 && (
+                              <span className="text-[8px] leading-none opacity-90">
+                                {formatStudyDuration(cell.focusSeconds)}
                               </span>
                             )}
                           </button>
@@ -375,6 +414,21 @@ export function DayQualityHeatmap({
                   {hoveredCell.scoreResult.score === 0 ? "Rest" : "Manual"}
                 </span>
               )}
+              {(hoveredCell.focusSeconds > 0 ||
+                hoveredCell.completedRounds > 0) && (
+                <span
+                  className="rounded border px-1.5 py-0.2 font-mono text-[10px]"
+                  style={{
+                    backgroundColor: "var(--paper-elevated)",
+                    borderColor: "var(--ink-green-deep)",
+                    color: "var(--ink-green-deep)",
+                  }}
+                >
+                  Focus {formatStudyDuration(hoveredCell.focusSeconds)} ·{" "}
+                  {hoveredCell.completedRounds}{" "}
+                  {hoveredCell.completedRounds === 1 ? "rnd" : "rnds"}
+                </span>
+              )}
             </div>
             {hoveredCell.wndNote.trim() && (
               <span className="max-w-md truncate italic" style={{ color: "var(--ink-muted)" }}>
@@ -384,8 +438,8 @@ export function DayQualityHeatmap({
           </>
         ) : (
           <span style={{ color: "var(--ink-muted)" }}>
-            Hover any day square to inspect completion &amp; WND note; click to
-            open that day in Daily Log.
+            Hover any day square to inspect completion, focus time &amp; WND
+            note; click to open that day in Daily Log.
           </span>
         )}
       </div>

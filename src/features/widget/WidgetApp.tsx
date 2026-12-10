@@ -24,6 +24,8 @@ import { handleEnterOnlyKeyDown } from "../../shared/enterSave";
 import { useColourPalette } from "../../shared/useColourPalette";
 import { usePaperTheme } from "../../shared/usePaperTheme";
 import type { WidgetDockPosition } from "../../shared/widgetPlacement";
+import { usePomodoro } from "../clock/usePomodoro";
+import { PomodoroMiniBar } from "./PomodoroMiniBar";
 import { useWidget } from "./useWidget";
 
 const WIDGET_SNAP_OPTIONS: Array<{
@@ -400,6 +402,7 @@ function CompactHabitRow({
 export function WidgetApp() {
   usePaperTheme();
   useColourPalette();
+  const pomodoro = usePomodoro();
   const {
     todayDate,
     entries,
@@ -599,6 +602,8 @@ export function WidgetApp() {
           </span>
         )}
       </div>
+
+      <PomodoroMiniBar pomodoro={pomodoro} />
 
       {/* Quick-Add Input */}
       <form

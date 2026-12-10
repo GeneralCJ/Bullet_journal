@@ -440,6 +440,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-sql",
+ "uuid",
 ]
 
 [[package]]
