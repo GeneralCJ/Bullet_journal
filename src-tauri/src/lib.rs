@@ -1,5 +1,6 @@
 mod backup;
 mod pomodoro;
+mod pomodoro_audio;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, WindowEvent};
@@ -165,6 +166,7 @@ pub fn run() {
             pomodoro::pomodoro_hydrate_config,
             pomodoro::pomodoro_set_config,
             pomodoro::pomodoro_start,
+            pomodoro::pomodoro_preview_sound,
             pomodoro::pomodoro_pause,
             pomodoro::pomodoro_resume,
             pomodoro::pomodoro_finish_early,

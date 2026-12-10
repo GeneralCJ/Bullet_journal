@@ -167,6 +167,12 @@ export type PomodoroMode = "focus" | "break";
 
 export type PomodoroStatus = "idle" | "running" | "paused";
 
+export type PomodoroSoundStyle =
+  | "desk-bell"
+  | "singing-bowl"
+  | "zen-chime"
+  | "gentle-bell";
+
 export interface PomodoroSession {
   id: string;
   log_date: string;
@@ -189,6 +195,7 @@ export interface PomodoroRuntimeState {
   breakMinutes: number;
   autoSwitch: boolean;
   soundEnabled: boolean;
+  soundStyle: PomodoroSoundStyle;
   label: string;
   plannedSeconds: number;
   phaseStartedEpochMs: number | null;
@@ -209,6 +216,8 @@ export interface PomodoroCompletedEvent {
   endedAt: string;
   nextPhaseStarted: boolean;
   soundEnabled: boolean;
+  soundStyle: PomodoroSoundStyle;
+  playedNative: boolean;
 }
 
 export interface PomodoroDayStats {

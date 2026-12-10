@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Bell,
   Check,
   Clock,
   Pause,
@@ -15,6 +16,7 @@ import {
 import { handleEnterOnlyKeyDown } from "../../shared/enterSave";
 import {
   POMODORO_MIN_FINISH_EARLY_SECONDS,
+  POMODORO_SOUND_STYLE_OPTIONS,
   clampPomodoroMinutes,
   formatCountdownMMSS,
   formatStudyDuration,
@@ -64,6 +66,8 @@ export function ClockView({ pomodoro }: ClockViewProps) {
     saveLabel,
     setAutoSwitch,
     setSoundEnabled,
+    setSoundStyle,
+    previewSound,
     deleteSession,
   } = pomodoro;
 
@@ -154,36 +158,110 @@ export function ClockView({ pomodoro }: ClockViewProps) {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              void setSoundEnabled(!runtime.soundEnabled);
-            }}
-            aria-pressed={runtime.soundEnabled}
-            className="flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:opacity-85"
-            style={{
-              backgroundColor: runtime.soundEnabled
-                ? "var(--paper-elevated)"
-                : "var(--paper-bg)",
-              borderColor: "var(--paper-rule-strong)",
-              color: runtime.soundEnabled
-                ? "var(--ink-primary)"
-                : "var(--ink-muted)",
-            }}
-            title="Toggle offline start and end chimes"
-          >
-            {runtime.soundEnabled ? (
-              <>
-                <Volume2 className="h-3.5 w-3.5" />
-                Sound On
-              </>
-            ) : (
-              <>
-                <VolumeX className="h-3.5 w-3.5" />
-                Muted
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Bell Style Selector */}
+            <div
+              className="flex flex-wrap items-center gap-1 rounded-md border p-1"
+              style={{
+                backgroundColor: "var(--paper-bg)",
+                borderColor: "var(--paper-rule)",
+              }}
+              aria-label="Bell sound style"
+            >
+              {POMODORO_SOUND_STYLE_OPTIONS.map((opt) => {
+                const active = runtime.soundStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      void setSoundStyle(opt.id);
+                    }}
+                    className="rounded px-2 py-1 text-[11px] font-medium transition-colors"
+                    style={{
+                      backgroundColor: active
+                        ? "var(--paper-elevated)"
+                        : "transparent",
+                      border: active
+                        ? "1px solid var(--ink-accent)"
+                        : "1px solid transparent",
+                      color: active
+                        ? "var(--ink-primary)"
+                        : "var(--ink-secondary)",
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                void previewSound("focus-start");
+              }}
+              className="flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:opacity-85"
+              style={{
+                backgroundColor: "var(--paper-bg)",
+                borderColor: "var(--paper-rule)",
+                color: "var(--ink-secondary)",
+              }}
+              title="Preview start bell chime"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              Start Bell
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                void previewSound("focus-end");
+              }}
+              className="flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:opacity-85"
+              style={{
+                backgroundColor: "var(--paper-bg)",
+                borderColor: "var(--paper-rule)",
+                color: "var(--ink-secondary)",
+              }}
+              title="Preview end bell chime"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              End Bell
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                void setSoundEnabled(!runtime.soundEnabled);
+              }}
+              aria-pressed={runtime.soundEnabled}
+              className="flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:opacity-85"
+              style={{
+                backgroundColor: runtime.soundEnabled
+                  ? "var(--paper-elevated)"
+                  : "var(--paper-bg)",
+                borderColor: "var(--paper-rule-strong)",
+                color: runtime.soundEnabled
+                  ? "var(--ink-primary)"
+                  : "var(--ink-muted)",
+              }}
+              title="Toggle offline start and end chimes"
+            >
+              {runtime.soundEnabled ? (
+                <>
+                  <Volume2 className="h-3.5 w-3.5" />
+                  Sound On
+                </>
+              ) : (
+                <>
+                  <VolumeX className="h-3.5 w-3.5" />
+                  Muted
+                </>
+              )}
+            </button>
+          </div>
         </section>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

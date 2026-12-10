@@ -1,3 +1,4 @@
+use crate::pomodoro_audio::{self, PomodoroSoundStyle, SoundCue};
 use chrono::{Local, Utc};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -31,6 +32,7 @@ pub struct PomodoroRuntimeState {
     pub break_minutes: u32,
     pub auto_switch: bool,
     pub sound_enabled: bool,
+    pub sound_style: PomodoroSoundStyle,
     pub label: String,
     pub planned_seconds: u32,
     pub phase_started_epoch_ms: Option<i64>,
@@ -53,15 +55,25 @@ pub struct PomodoroCompletedEvent {
     pub ended_at: String,
     pub next_phase_started: bool,
     pub sound_enabled: bool,
+    pub sound_style: PomodoroSoundStyle,
+    pub played_native: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PomodoroStartOutcome {
+    pub state: PomodoroRuntimeState,
+    pub played_native: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PomodoroConfigUpdate {
     pub focus_minutes: Option<u32>,
     pub break_minutes: Option<u32>,
     pub auto_switch: Option<bool>,
     pub sound_enabled: Option<bool>,
+    pub sound_style: Option<PomodoroSoundStyle>,
     pub label: Option<String>,
 }
 
@@ -132,6 +144,7 @@ impl PomodoroManager {
             break_minutes: 5,
             auto_switch: true,
             sound_enabled: true,
+            sound_style: PomodoroSoundStyle::DeskBell,
             label: String::new(),
             planned_seconds: focus_minutes * 60,
             phase_started_epoch_ms: None,
@@ -165,6 +178,9 @@ impl PomodoroManager {
         }
         if let Some(sound_enabled) = update.sound_enabled {
             runtime.sound_enabled = sound_enabled;
+        }
+        if let Some(sound_style) = update.sound_style {
+            runtime.sound_style = sound_style;
         }
         if let Some(label) = update.label {
             runtime.label = label.trim().to_string();
@@ -301,6 +317,8 @@ impl PomodoroManager {
                 ended_at: now_iso,
                 next_phase_started: false,
                 sound_enabled: guard.runtime.sound_enabled,
+                sound_style: guard.runtime.sound_style,
+                played_native: false,
             };
             guard.pending_completed.push(ev.clone());
             if guard.pending_completed.len() > 200 {
@@ -384,6 +402,8 @@ impl PomodoroManager {
             ended_at: now_iso,
             next_phase_started,
             sound_enabled: guard.runtime.sound_enabled,
+            sound_style: guard.runtime.sound_style,
+            played_native: false,
         };
 
         if finished_mode == PomodoroMode::Focus {
@@ -424,9 +444,17 @@ fn emit_completed(app: &tauri::AppHandle, ev: &PomodoroCompletedEvent) {
 pub fn spawn_background_watcher(app: tauri::AppHandle, manager: PomodoroManager) {
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_millis(250));
-        if let Some((next_state, completed)) =
+        if let Some((next_state, mut completed)) =
             manager.tick_with_clock(now_epoch_ms(), utc_iso_now(), local_date_key_now())
         {
+            if completed.sound_enabled {
+                let cue = match (completed.mode, completed.next_phase_started) {
+                    (PomodoroMode::Focus, true) => SoundCue::FocusEndAutoBreak,
+                    (PomodoroMode::Focus, false) => SoundCue::FocusEnd,
+                    (PomodoroMode::Break, _) => SoundCue::BreakEndAutoFocus,
+                };
+                completed.played_native = pomodoro_audio::play_cue(completed.sound_style, cue);
+            }
             emit_state(&app, &next_state);
             emit_completed(&app, &completed);
         }
@@ -459,6 +487,9 @@ pub fn pomodoro_set_config(
     manager: tauri::State<'_, PomodoroManager>,
     update: PomodoroConfigUpdate,
 ) -> PomodoroRuntimeState {
+    if update.sound_enabled == Some(false) {
+        pomodoro_audio::stop_audio();
+    }
     let next = manager.set_config(update);
     emit_state(&app, &next);
     next
@@ -468,10 +499,27 @@ pub fn pomodoro_set_config(
 pub fn pomodoro_start(
     app: tauri::AppHandle,
     manager: tauri::State<'_, PomodoroManager>,
-) -> PomodoroRuntimeState {
+) -> PomodoroStartOutcome {
     let next = manager.start_with_clock(now_epoch_ms(), utc_iso_now());
+    let played_native = if next.sound_enabled {
+        let cue = match next.phase {
+            PomodoroMode::Focus => SoundCue::FocusStart,
+            PomodoroMode::Break => SoundCue::BreakStart,
+        };
+        pomodoro_audio::play_cue(next.sound_style, cue)
+    } else {
+        false
+    };
     emit_state(&app, &next);
-    next
+    PomodoroStartOutcome {
+        state: next,
+        played_native,
+    }
+}
+
+#[tauri::command]
+pub fn pomodoro_preview_sound(style: PomodoroSoundStyle, cue: SoundCue) -> bool {
+    pomodoro_audio::play_cue(style, cue)
 }
 
 #[tauri::command]
@@ -502,7 +550,11 @@ pub fn pomodoro_finish_early(
     let (next, completed) =
         manager.finish_early_with_clock(now_epoch_ms(), utc_iso_now(), local_date_key_now());
     emit_state(&app, &next);
-    if let Some(ev) = completed {
+    if let Some(mut ev) = completed {
+        if ev.sound_enabled {
+            ev.played_native =
+                pomodoro_audio::play_cue(ev.sound_style, SoundCue::FinishEarlyLog);
+        }
         emit_completed(&app, &ev);
     }
     next
@@ -546,6 +598,7 @@ mod tests {
             auto_switch: Some(false),
             sound_enabled: Some(true),
             label: Some("  Reasoning  ".to_string()),
+            ..Default::default()
         });
         assert_eq!(updated.focus_minutes, 50);
         assert_eq!(updated.break_minutes, 12);
@@ -559,10 +612,8 @@ mod tests {
         let mgr = PomodoroManager::new();
         mgr.set_config(PomodoroConfigUpdate {
             focus_minutes: Some(50),
-            break_minutes: None,
-            auto_switch: None,
-            sound_enabled: None,
             label: Some("Reasoning".to_string()),
+            ..Default::default()
         });
         mgr.start_with_clock(1_000_000, "2026-12-10T05:00:00Z".to_string());
 
@@ -623,8 +674,7 @@ mod tests {
             focus_minutes: Some(25),
             break_minutes: Some(5),
             auto_switch: Some(false),
-            sound_enabled: None,
-            label: None,
+            ..Default::default()
         });
         single_mgr.start_with_clock(3_000_000, "2026-12-10T07:00:00Z".to_string());
         let (after_single, ev2) = single_mgr
@@ -651,6 +701,7 @@ mod tests {
             auto_switch: Some(false),
             sound_enabled: Some(true),
             label: Some("Math".to_string()),
+            ..Default::default()
         });
         assert!(applied);
         assert_eq!(hydrated.focus_minutes, 45);
@@ -659,9 +710,8 @@ mod tests {
         let (ignored, applied_again) = mgr.hydrate_config(PomodoroConfigUpdate {
             focus_minutes: Some(10),
             break_minutes: Some(2),
-            auto_switch: None,
-            sound_enabled: None,
             label: Some("Stale".to_string()),
+            ..Default::default()
         });
         assert!(!applied_again);
         assert_eq!(ignored.focus_minutes, 45);

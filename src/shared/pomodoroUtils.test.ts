@@ -7,6 +7,7 @@ import {
   formatCountdownMMSS,
   formatStudyDuration,
   formatCompactStudyBadge,
+  normalizePomodoroSoundStyle,
   summarizePomodoroRollups,
 } from "./pomodoroUtils";
 
@@ -20,6 +21,7 @@ function makeState(
     breakMinutes: 5,
     autoSwitch: true,
     soundEnabled: true,
+    soundStyle: "desk-bell",
     label: "",
     plannedSeconds: 1500,
     phaseStartedEpochMs: null,
@@ -97,5 +99,13 @@ describe("pomodoroUtils", () => {
       totalFocusSeconds: 4920,
       totalCompletedRounds: 2,
     });
+  });
+
+  it("normalizes bell sound styles cleanly with desk-bell default", () => {
+    expect(normalizePomodoroSoundStyle("singing-bowl")).toBe("singing-bowl");
+    expect(normalizePomodoroSoundStyle("zen-chime")).toBe("zen-chime");
+    expect(normalizePomodoroSoundStyle("gentle-bell")).toBe("gentle-bell");
+    expect(normalizePomodoroSoundStyle("unknown")).toBe("desk-bell");
+    expect(normalizePomodoroSoundStyle(null)).toBe("desk-bell");
   });
 });

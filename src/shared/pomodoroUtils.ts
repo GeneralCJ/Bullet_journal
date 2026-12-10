@@ -1,6 +1,7 @@
 import type {
   PomodoroDailyRollup,
   PomodoroRuntimeState,
+  PomodoroSoundStyle,
 } from "../db/types";
 
 export const POMODORO_MIN_FINISH_EARLY_SECONDS = 60;
@@ -10,8 +11,33 @@ export const POMODORO_SETTINGS_KEYS = {
   BREAK_MINUTES: "pomodoro_break_minutes",
   AUTO_SWITCH: "pomodoro_auto_switch",
   SOUND_ENABLED: "pomodoro_sound_enabled",
+  SOUND_STYLE: "pomodoro_sound_style",
   LABEL: "pomodoro_label",
 } as const;
+
+export const POMODORO_SOUND_STYLE_OPTIONS: Array<{
+  id: PomodoroSoundStyle;
+  label: string;
+}> = [
+  { id: "desk-bell", label: "Desk Bell" },
+  { id: "singing-bowl", label: "Singing Bowl" },
+  { id: "zen-chime", label: "Zen Chime" },
+  { id: "gentle-bell", label: "Gentle Bell" },
+];
+
+export function normalizePomodoroSoundStyle(
+  raw: string | null | undefined
+): PomodoroSoundStyle {
+  if (
+    raw === "desk-bell" ||
+    raw === "singing-bowl" ||
+    raw === "zen-chime" ||
+    raw === "gentle-bell"
+  ) {
+    return raw;
+  }
+  return "desk-bell";
+}
 
 export function clampPomodoroMinutes(
   raw: number,

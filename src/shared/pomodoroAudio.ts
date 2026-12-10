@@ -1,4 +1,4 @@
-import type { PomodoroMode } from "../db/types";
+import type { PomodoroMode, PomodoroSoundStyle } from "../db/types";
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -22,67 +22,107 @@ async function getResumedAudioContext(): Promise<AudioContext | null> {
   return sharedAudioCtx;
 }
 
-function scheduleTone(
+type PartialProfile = ReadonlyArray<readonly [number, number, number]>;
+
+const STYLE_PARTIALS: Record<PomodoroSoundStyle, PartialProfile> = {
+  "desk-bell": [
+    [1.0, 0.24, 1.0],
+    [2.0, 0.1, 0.55],
+    [2.756, 0.06, 0.34],
+    [4.0, 0.025, 0.16],
+  ],
+  "singing-bowl": [
+    [1.0, 0.24, 1.0],
+    [1.003, 0.13, 0.95],
+    [2.756, 0.08, 0.55],
+  ],
+  "zen-chime": [
+    [1.0, 0.23, 1.0],
+    [2.0, 0.07, 0.6],
+    [3.0, 0.03, 0.38],
+  ],
+  "gentle-bell": [
+    [1.0, 0.22, 1.0],
+    [2.0, 0.05, 0.5],
+  ],
+};
+
+function scheduleBellStrike(
   ctx: AudioContext,
   freqHz: number,
   startOffsetSec: number,
   durationSec: number,
-  peakGain = 0.12
+  style: PomodoroSoundStyle
 ): void {
   const startAt = ctx.currentTime + startOffsetSec;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+  const partials = STYLE_PARTIALS[style] ?? STYLE_PARTIALS["desk-bell"];
 
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(freqHz, startAt);
+  for (const [mult, peakGain, decayScale] of partials) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freqHz * mult, startAt);
 
-  gain.gain.setValueAtTime(0.0001, startAt);
-  gain.gain.exponentialRampToValueAtTime(peakGain, startAt + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durationSec);
+    const effectiveDur = Math.max(0.12, durationSec * decayScale);
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.linearRampToValueAtTime(peakGain, startAt + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + effectiveDur);
 
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
 
-  osc.start(startAt);
-  osc.stop(startAt + durationSec + 0.02);
+    osc.start(startAt);
+    osc.stop(startAt + effectiveDur + 0.03);
+  }
 }
 
 /**
- * Calm offline desk-bell chime played when a Focus or Break round starts.
+ * Multi-harmonic Web Audio fallback chime when a Focus or Break round starts
+ * (used on non-Windows platforms where native winmm playback is unavailable).
  */
-export function playPomodoroStartChime(phase: PomodoroMode): void {
+export function playPomodoroStartChime(
+  phase: PomodoroMode,
+  style: PomodoroSoundStyle = "desk-bell"
+): void {
   void getResumedAudioContext()
     .then((ctx) => {
       if (!ctx) return;
+      if (style === "singing-bowl") {
+        scheduleBellStrike(ctx, phase === "focus" ? 432 : 392, 0, 1.8, style);
+        return;
+      }
       if (phase === "focus") {
-        // Focused warm C5 -> G5 cue
-        scheduleTone(ctx, 523.25, 0, 0.28, 0.11);
-        scheduleTone(ctx, 783.99, 0.14, 0.42, 0.1);
+        scheduleBellStrike(ctx, 783.99, 0, 0.9, style);
+        scheduleBellStrike(ctx, 1046.5, 0.14, 1.15, style);
       } else {
-        // Gentle relaxing G4 -> C5 cue
-        scheduleTone(ctx, 392.0, 0, 0.28, 0.1);
-        scheduleTone(ctx, 523.25, 0.14, 0.42, 0.09);
+        scheduleBellStrike(ctx, 659.25, 0, 1.0, style);
       }
     })
     .catch(() => {});
 }
 
 /**
- * Distinct offline singing-bowl chime played when a Focus or Break round ends.
+ * Multi-harmonic Web Audio fallback bell when a Focus or Break round ends.
  */
-export function playPomodoroEndChime(phase: PomodoroMode): void {
+export function playPomodoroEndChime(
+  phase: PomodoroMode,
+  style: PomodoroSoundStyle = "desk-bell"
+): void {
   void getResumedAudioContext()
     .then((ctx) => {
       if (!ctx) return;
+      if (style === "singing-bowl") {
+        scheduleBellStrike(ctx, 528, 0, 1.9, style);
+        scheduleBellStrike(ctx, 396, 0.65, 1.8, style);
+        return;
+      }
       if (phase === "focus") {
-        // Warm resonant C5 -> E5 -> G5 triad bell
-        scheduleTone(ctx, 523.25, 0, 0.45, 0.13);
-        scheduleTone(ctx, 659.25, 0.18, 0.5, 0.12);
-        scheduleTone(ctx, 783.99, 0.36, 0.75, 0.12);
+        scheduleBellStrike(ctx, 783.99, 0, 1.0, style);
+        scheduleBellStrike(ctx, 1046.5, 0.18, 1.1, style);
+        scheduleBellStrike(ctx, 1318.51, 0.36, 1.4, style);
       } else {
-        // Two bright chimes signaling break finished / back to focus
-        scheduleTone(ctx, 659.25, 0, 0.35, 0.11);
-        scheduleTone(ctx, 880.0, 0.2, 0.55, 0.12);
+        scheduleBellStrike(ctx, 880, 0, 0.9, style);
+        scheduleBellStrike(ctx, 1174.66, 0.18, 1.25, style);
       }
     })
     .catch(() => {});

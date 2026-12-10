@@ -16,6 +16,7 @@ import type {
   PomodoroDayStats,
   PomodoroRuntimeState,
   PomodoroSession,
+  PomodoroSoundStyle,
 } from "../../db/types";
 import { getTodayDateKey } from "../../shared/dateUtils";
 import {
@@ -28,6 +29,7 @@ import {
   clampPomodoroMinutes,
   computeElapsedFocusSeconds,
   computeRemainingSeconds,
+  normalizePomodoroSoundStyle,
 } from "../../shared/pomodoroUtils";
 
 const DEFAULT_RUNTIME: PomodoroRuntimeState = {
@@ -37,6 +39,7 @@ const DEFAULT_RUNTIME: PomodoroRuntimeState = {
   breakMinutes: 5,
   autoSwitch: true,
   soundEnabled: true,
+  soundStyle: "desk-bell",
   label: "",
   plannedSeconds: 1500,
   phaseStartedEpochMs: null,
@@ -44,6 +47,11 @@ const DEFAULT_RUNTIME: PomodoroRuntimeState = {
   pausedRemainingSec: null,
   startedAtIso: null,
 };
+
+interface PomodoroStartOutcome {
+  state: PomodoroRuntimeState;
+  playedNative: boolean;
+}
 
 const EMPTY_STATS: PomodoroDayStats = {
   totalFocusSeconds: 0,
@@ -96,6 +104,11 @@ export interface UsePomodoroResult {
   saveLabel: (label: string) => Promise<void>;
   setAutoSwitch: (autoSwitch: boolean) => Promise<void>;
   setSoundEnabled: (soundEnabled: boolean) => Promise<void>;
+  setSoundStyle: (soundStyle: PomodoroSoundStyle) => Promise<void>;
+  previewSound: (
+    cue?: "focus-start" | "focus-end",
+    overrideStyle?: PomodoroSoundStyle
+  ) => Promise<void>;
   deleteSession: (id: string) => Promise<void>;
 }
 
@@ -129,6 +142,7 @@ export function usePomodoro(): UsePomodoroResult {
       if (
         playSoundIfLive &&
         ev.soundEnabled &&
+        !ev.playedNative &&
         !handledEventSounds.has(ev.sessionId)
       ) {
         handledEventSounds.add(ev.sessionId);
@@ -138,7 +152,7 @@ export function usePomodoro(): UsePomodoroResult {
         }
         const allowed = await shouldPlaySoundInCurrentWindow();
         if (allowed) {
-          playPomodoroEndChime(ev.mode);
+          playPomodoroEndChime(ev.mode, ev.soundStyle);
           if (ev.nextPhaseStarted) {
             if (nextPhaseTimerRef.current !== null) {
               window.clearTimeout(nextPhaseTimerRef.current);
@@ -146,7 +160,7 @@ export function usePomodoro(): UsePomodoroResult {
             const nextPhase = ev.mode === "focus" ? "break" : "focus";
             nextPhaseTimerRef.current = window.setTimeout(() => {
               nextPhaseTimerRef.current = null;
-              playPomodoroStartChime(nextPhase);
+              playPomodoroStartChime(nextPhase, ev.soundStyle);
             }, 650);
           }
         }
@@ -211,21 +225,30 @@ export function usePomodoro(): UsePomodoroResult {
 
   const hydrateConfigOnce = useCallback(async () => {
     try {
-      const [focusRaw, breakRaw, autoRaw, soundRaw, labelRaw, currentRust] =
-        await Promise.all([
-          getSetting(POMODORO_SETTINGS_KEYS.FOCUS_MINUTES),
-          getSetting(POMODORO_SETTINGS_KEYS.BREAK_MINUTES),
-          getSetting(POMODORO_SETTINGS_KEYS.AUTO_SWITCH),
-          getSetting(POMODORO_SETTINGS_KEYS.SOUND_ENABLED),
-          getSetting(POMODORO_SETTINGS_KEYS.LABEL),
-          invoke<PomodoroRuntimeState>("pomodoro_get_state"),
-        ]);
+      const [
+        focusRaw,
+        breakRaw,
+        autoRaw,
+        soundRaw,
+        styleRaw,
+        labelRaw,
+        currentRust,
+      ] = await Promise.all([
+        getSetting(POMODORO_SETTINGS_KEYS.FOCUS_MINUTES),
+        getSetting(POMODORO_SETTINGS_KEYS.BREAK_MINUTES),
+        getSetting(POMODORO_SETTINGS_KEYS.AUTO_SWITCH),
+        getSetting(POMODORO_SETTINGS_KEYS.SOUND_ENABLED),
+        getSetting(POMODORO_SETTINGS_KEYS.SOUND_STYLE),
+        getSetting(POMODORO_SETTINGS_KEYS.LABEL),
+        invoke<PomodoroRuntimeState>("pomodoro_get_state"),
+      ]);
 
       const hasAnySavedSetting =
         focusRaw !== null ||
         breakRaw !== null ||
         autoRaw !== null ||
         soundRaw !== null ||
+        styleRaw !== null ||
         labelRaw !== null;
 
       if (!hasAnySavedSetting) {
@@ -254,6 +277,8 @@ export function usePomodoro(): UsePomodoroResult {
               soundRaw !== null
                 ? parseBoolSetting(soundRaw, currentRust.soundEnabled)
                 : null,
+            soundStyle:
+              styleRaw !== null ? normalizePomodoroSoundStyle(styleRaw) : null,
             label: labelRaw !== null ? labelRaw : null,
           },
         }
@@ -365,11 +390,11 @@ export function usePomodoro(): UsePomodoroResult {
 
   const start = useCallback(async () => {
     try {
-      const next = await invoke<PomodoroRuntimeState>("pomodoro_start");
-      setRuntime(next);
+      const outcome = await invoke<PomodoroStartOutcome>("pomodoro_start");
+      setRuntime(outcome.state);
       setNowMs(Date.now());
-      if (next.soundEnabled) {
-        playPomodoroStartChime(next.phase);
+      if (outcome.state.soundEnabled && !outcome.playedNative) {
+        playPomodoroStartChime(outcome.state.phase, outcome.state.soundStyle);
       }
     } catch (err) {
       console.error("Failed to start Pomodoro:", err);
@@ -481,6 +506,46 @@ export function usePomodoro(): UsePomodoroResult {
     }
   }, []);
 
+  const previewSound = useCallback(
+    async (
+      cue: "focus-start" | "focus-end" = "focus-end",
+      overrideStyle?: PomodoroSoundStyle
+    ) => {
+      const style = overrideStyle ?? runtime.soundStyle;
+      try {
+        const playedNative = await invoke<boolean>("pomodoro_preview_sound", {
+          style,
+          cue,
+        });
+        if (!playedNative) {
+          if (cue === "focus-start") playPomodoroStartChime("focus", style);
+          else playPomodoroEndChime("focus", style);
+        }
+      } catch (err) {
+        console.error("Failed to preview Pomodoro bell:", err);
+        if (cue === "focus-start") playPomodoroStartChime("focus", style);
+        else playPomodoroEndChime("focus", style);
+      }
+    },
+    [runtime.soundStyle]
+  );
+
+  const setSoundStyle = useCallback(
+    async (soundStyle: PomodoroSoundStyle) => {
+      try {
+        const next = await invoke<PomodoroRuntimeState>("pomodoro_set_config", {
+          update: { soundStyle },
+        });
+        setRuntime(next);
+        await setSetting(POMODORO_SETTINGS_KEYS.SOUND_STYLE, soundStyle);
+        await previewSound("focus-end", soundStyle);
+      } catch (err) {
+        console.error("Failed to update Pomodoro bell style:", err);
+      }
+    },
+    [previewSound]
+  );
+
   const deleteSession = useCallback(async (id: string) => {
     try {
       await softDeletePomodoroSession(id);
@@ -513,6 +578,8 @@ export function usePomodoro(): UsePomodoroResult {
     saveLabel,
     setAutoSwitch,
     setSoundEnabled,
+    setSoundStyle,
+    previewSound,
     deleteSession,
   };
 }
