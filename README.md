@@ -27,22 +27,20 @@ Paper notebooks feel calm and focused, but flipping back through months, computi
 
 ## Screenshots
 
-> Add clean screenshots of your journal (without personal notes) to `docs/screenshots/` and they will render here automatically:
-> - `docs/screenshots/weekly-spread.png` — Weekly Spread & WNDT
-> - `docs/screenshots/desktop-widget.png` — Pinned `340×520` Desktop Companion + Pomodoro Bar
-> - `docs/screenshots/habits-heatmaps.png` — Habits & Avoid-Habit Heatmaps
-> - `docs/screenshots/day-quality.png` — Day Quality & Focus Hours Heatmap
-> - `docs/screenshots/focus-clock.png` — Pomodoro Focus Clock & Bell Styles
-
-<!-- Uncomment once your screenshots are placed in docs/screenshots/
-| Weekly Spread & WNDT | Pinned Desktop Widget |
+### Weekly Spread & Pinned Desktop Companion (`340×520`)
+| 8-Box Weekly Spread & WNDT | Pinned Desktop Widget + Pomodoro Bar |
 | :---: | :---: |
-| ![Weekly Spread](docs/screenshots/weekly-spread.png) | ![Desktop Widget](docs/screenshots/desktop-widget.png) |
+| <img src="docs/screenshots/weekly-spread.png" alt="BuJo 8-Box Weekly Spread and WNDT" width="600" /> | <img src="docs/screenshots/desktop-widget.png" alt="BuJo Pinned 340x520 Desktop Companion" width="240" /> |
 
-| Habits & Avoid Tracking | Focus Clock |
+### Habits, Day Quality & Focus Clock
+| Habits & Avoid Tracking (`6M` Heatmap) | Day Quality & Focus Hours |
 | :---: | :---: |
-| ![Habits](docs/screenshots/habits-heatmaps.png) | ![Focus Clock](docs/screenshots/focus-clock.png) |
--->
+| <img src="docs/screenshots/habits-heatmaps.png" alt="BuJo Habits and Streaks Heatmap" /> | <img src="docs/screenshots/day-quality.png" alt="BuJo Day Quality Heatmap" /> |
+
+<div align="center">
+  <p><strong>Pomodoro Focus Clock — Native Acoustic Bells &amp; Study Log</strong></p>
+  <img src="docs/screenshots/focus-clock.png" alt="BuJo Pomodoro Focus Clock" width="760" />
+</div>
 
 ---
 
