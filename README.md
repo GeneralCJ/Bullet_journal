@@ -78,13 +78,18 @@ Paper notebooks feel calm and focused, but flipping back through months, computi
 
 ---
 
-## Download & Install (Windows)
+## Download & Install (Windows & macOS)
 
 1. Go to the **[Releases](https://github.com/GeneralCJ/Bullet_journal/releases)** page.
-2. Download **`BuJo_0.1.0_x64-setup.exe`** (~4.3 MB) — or the `.msi` installer.
-3. Run the installer. *(If Windows SmartScreen warns on an unsigned open-source binary, click **More info → Run anyway**.)*
+2. Download the installer for your system:
+   - **Windows (x64):** **`BuJo_0.1.0_x64-setup.exe`** (~4.3 MB) or `.msi`
+   - **macOS (Apple Silicon M1/M2/M3/M4):** **`BuJo_0.1.0_aarch64.dmg`**
+   - **macOS (Intel):** **`BuJo_0.1.0_x64.dmg`**
+3. Install & open:
+   - **Windows:** Run the installer. *(If SmartScreen appears for an unsigned binary, click **More info → Run anyway**.)*
+   - **macOS:** Open the `.dmg` and drag **BuJo** into **Applications**. *(Because the app isn't Apple-notarized yet, if macOS says it can't be verified or is damaged, run `xattr -cr /Applications/BuJo.app` in Terminal once, or Right-click → **Open**.)*
 
-> **Note for macOS / Linux users:** Prebuilt installers currently target Windows x64. Because BuJo is built on Tauri v2, you can compile natively on macOS (`npm run tauri build`) — see below.
+> Release installers for both **Windows** and **macOS (Apple Silicon + Intel)** are built automatically via [GitHub Actions](.github/workflows/release.yml).
 
 ---
 
