@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useDbSubscription } from "../../db/events";
+import { isTauriRuntime, useDbSubscription } from "../../db/events";
 import { getCollections } from "../../db/repositories/collectionsRepo";
 import { getDayLog, upsertWndNote } from "../../db/repositories/dayLogsRepo";
 import {
@@ -14,6 +14,7 @@ import {
   addStackEvent,
   getStackEventsForDate,
   getTrackerLogsForDate,
+  incrementTrackerLog,
   listTrackers,
   upsertTrackerLog,
 } from "../../db/repositories/trackersRepo";
@@ -280,12 +281,48 @@ export function useWidget() {
     return () => window.removeEventListener("focus", handleWindowFocus);
   }, [loadWidgetData]);
 
-  useDbSubscription(
-    ["entries", "day_logs", "habits", "collections", "settings"],
-    () => {
-      void loadWidgetData(activeDateRef.current);
-      void loadPinState();
+  // Midnight rollover: keep the widget on today's date if it stays open overnight.
+  useEffect(() => {
+    const now = new Date();
+    const next = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+      0,
+      0,
+      1
+    );
+    const timer = setTimeout(() => {
+      setTodayDate(getTodayDateKey());
+    }, next.getTime() - now.getTime());
+    return () => clearTimeout(timer);
+  }, [todayDate]);
+
+  useDbSubscription(["entries", "day_logs", "habits", "collections"], () => {
+    void loadWidgetData(activeDateRef.current);
+  });
+
+  // Dock drags / pin toggles must not reload every habit and entry.
+  useDbSubscription(["settings"], () => {
+    void loadPinState();
+  });
+
+  /** Today's date right now; syncs state if midnight passed since the last render. */
+  const resolveLiveDate = useCallback(() => {
+    const liveDate = getTodayDateKey();
+    if (liveDate !== activeDateRef.current) {
+      activeDateRef.current = liveDate;
+      setTodayDate(liveDate);
     }
+    return liveDate;
+  }, []);
+
+  // Tauri's db-changed event also reaches this window; reload manually only elsewhere.
+  const reloadIfNeeded = useCallback(
+    async (date: string) => {
+      if (!isTauriRuntime()) await loadWidgetData(date);
+    },
+    [loadWidgetData]
   );
 
   const dayScore: DayScoreResult = useMemo(() => {
@@ -333,47 +370,60 @@ export function useWidget() {
         if (match) collectionId = match.id;
       }
 
+      const liveDate = resolveLiveDate();
       await createEntry({
         scope: "daily",
-        logDate: activeDateRef.current,
+        logDate: liveDate,
         entryType: parsed.entryType,
         content: parsed.content.trim(),
         startTime: parsed.startTime,
         endTime: parsed.endTime,
         collectionId,
       });
-      await loadWidgetData(activeDateRef.current);
+      await reloadIfNeeded(liveDate);
       return true;
     },
-    [collections, loadWidgetData]
+    [collections, resolveLiveDate, reloadIfNeeded]
   );
 
   const toggleEntryStatus = useCallback(
     async (entry: Entry) => {
       if (entry.entry_type === "note" || entry.status === "migrated") return;
+      const liveDate = resolveLiveDate();
       const next = entry.status === "done" ? "open" : "done";
       await updateEntryStatus(entry.id, next);
-      await loadWidgetData(activeDateRef.current);
+      await reloadIfNeeded(liveDate);
     },
-    [loadWidgetData]
+    [resolveLiveDate, reloadIfNeeded]
   );
 
   const logHabitValue = useCallback(
     async (trackerId: string, value: number | null) => {
-      await upsertTrackerLog(trackerId, activeDateRef.current, { value });
-      await loadWidgetData(activeDateRef.current);
+      const liveDate = resolveLiveDate();
+      await upsertTrackerLog(trackerId, liveDate, { value });
+      await reloadIfNeeded(liveDate);
     },
-    [loadWidgetData]
+    [resolveLiveDate, reloadIfNeeded]
+  );
+
+  const incrementHabitValue = useCallback(
+    async (trackerId: string, delta: number, minValue: number | null = 0) => {
+      const liveDate = resolveLiveDate();
+      await incrementTrackerLog(trackerId, liveDate, delta, minValue);
+      await reloadIfNeeded(liveDate);
+    },
+    [resolveLiveDate, reloadIfNeeded]
   );
 
   const logStackChip = useCallback(
     async (trackerId: string, itemKey: string) => {
       const mins = getCurrentMinutesFromMidnight();
-      await addStackEvent(trackerId, activeDateRef.current, itemKey, mins);
-      await loadWidgetData(activeDateRef.current);
+      const liveDate = resolveLiveDate();
+      await addStackEvent(trackerId, liveDate, itemKey, mins);
+      await reloadIfNeeded(liveDate);
       return mins;
     },
-    [loadWidgetData]
+    [resolveLiveDate, reloadIfNeeded]
   );
 
   const togglePin = useCallback(async () => {
@@ -417,7 +467,7 @@ export function useWidget() {
   }, []);
 
   const saveWndNote = useCallback(async () => {
-    const targetDate = activeDateRef.current;
+    const targetDate = resolveLiveDate();
     const valueToSave = wndDraftRef.current;
     setWndSaveState("saving");
     try {
@@ -435,7 +485,7 @@ export function useWidget() {
         setWndSaveState("unsaved");
       }
     }
-  }, []);
+  }, [resolveLiveDate]);
 
   const expandToMain = useCallback(async () => {
     await expandToMainFromWidget();
@@ -460,6 +510,7 @@ export function useWidget() {
     quickAddEntry,
     toggleEntryStatus,
     logHabitValue,
+    incrementHabitValue,
     logStackChip,
     handleWndChange,
     saveWndNote,

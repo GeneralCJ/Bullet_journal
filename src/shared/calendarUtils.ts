@@ -138,22 +138,21 @@ export function getFutureMiniCalendarRows(
   let cursor = 1 - startOffset;
   while (cursor <= totalDays) {
     const cells: MiniCalendarCell[] = [];
-    let refDateForWeek: Date | null = null;
 
     for (let col = 0; col < 7; col++) {
       const dayNum = cursor + col;
       if (dayNum >= 1 && dayNum <= totalDays) {
         const d = new Date(year, monthIndex0, dayNum, 12, 0, 0, 0);
-        if (!refDateForWeek) refDateForWeek = d;
         cells.push({ day: dayNum, dateKey: toLocalDateKey(d) });
       } else {
         cells.push({ day: null, dateKey: null });
       }
     }
 
-    const fallbackDate = refDateForWeek ?? new Date(year, monthIndex0, 1, 12, 0, 0, 0);
+    // ISO week is defined by its Thursday (col 4 of a Sunday-first row); Date normalizes overflow.
+    const thursday = new Date(year, monthIndex0, cursor + 4, 12, 0, 0, 0);
     rows.push({
-      weekNumber: getIsoWeekNumber(fallbackDate),
+      weekNumber: getIsoWeekNumber(thursday),
       cells,
     });
     cursor += 7;

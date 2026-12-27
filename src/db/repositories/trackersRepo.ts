@@ -56,6 +56,44 @@ export async function listTrackers(
   );
 }
 
+type Db = Awaited<ReturnType<typeof getDb>>;
+
+/** Throws on active (case-insensitive) duplicates; renames a soft-deleted tombstone holding the exact name. */
+async function ensureTrackerNameFree(
+  db: Db,
+  name: string,
+  excludeId: string | null
+): Promise<void> {
+  const dup = await db.select<Array<{ id: string }>>(
+    `SELECT id FROM trackers
+     WHERE LOWER(name) = LOWER($1) AND deleted_at IS NULL
+       AND ($2 IS NULL OR id != $2)
+     LIMIT 1`,
+    [name, excludeId]
+  );
+  if (dup[0]) throw new Error("UNIQUE constraint failed: trackers.name");
+
+  const tomb = await db.select<Array<{ id: string; name: string }>>(
+    `SELECT id, name FROM trackers
+     WHERE name = $1 AND deleted_at IS NOT NULL
+     LIMIT 1`,
+    [name]
+  );
+  const row = tomb[0];
+  if (!row) return;
+
+  let renamed = `${row.name}__deleted_${row.id.slice(0, 8)}`;
+  const clash = await db.select<Array<{ id: string }>>(
+    `SELECT id FROM trackers WHERE name = $1 LIMIT 1`,
+    [renamed]
+  );
+  if (clash[0]) renamed = `${row.name}__deleted_${row.id}`;
+  await db.execute(
+    `UPDATE trackers SET name = $1, updated_at = $2 WHERE id = $3`,
+    [renamed, new Date().toISOString(), row.id]
+  );
+}
+
 export async function createTracker(
   input: CreateTrackerInput
 ): Promise<Tracker> {
@@ -63,6 +101,7 @@ export async function createTracker(
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const trimmedName = input.name.trim();
+  await ensureTrackerNameFree(db, trimmedName, null);
   const targetValue = input.targetValue ?? null;
   const unit = (input.unit ?? "").trim();
   const configJson = stringifyTrackerConfig(input.config ?? {});
@@ -148,6 +187,8 @@ export async function updateTracker(
   const nextArchived =
     patch.archived !== undefined ? patch.archived : existing.archived;
 
+  if (nextName !== existing.name) await ensureTrackerNameFree(db, nextName, id);
+
   await db.execute(
     `UPDATE trackers
      SET name = $1, metric_type = $2, target_value = $3, unit = $4,
@@ -217,7 +258,8 @@ export async function getTrackerLogsForDate(
   return db.select<TrackerLog[]>(
     `SELECT ${TRACKER_LOG_COLS}
      FROM tracker_logs
-     WHERE log_date = $1 AND deleted_at IS NULL`,
+     WHERE log_date = $1 AND deleted_at IS NULL
+       AND EXISTS (SELECT 1 FROM trackers t WHERE t.id = tracker_logs.tracker_id AND t.deleted_at IS NULL)`,
     [logDate]
   );
 }
@@ -251,6 +293,7 @@ export async function getAllTrackerLogsInRange(
      WHERE log_date >= $1
        AND log_date <= $2
        AND deleted_at IS NULL
+       AND EXISTS (SELECT 1 FROM trackers t WHERE t.id = tracker_logs.tracker_id AND t.deleted_at IS NULL)
      ORDER BY log_date ASC`,
     [startDate, endDate]
   );
@@ -274,15 +317,26 @@ export async function upsertTrackerLog(
        id, tracker_id, log_date, value, note, created_at, updated_at, deleted_at
      ) VALUES ($1, $2, $3, $4, $5, $6, $6, NULL)
      ON CONFLICT(tracker_id, log_date) DO UPDATE SET
-       value = CASE WHEN $7 = 1 THEN $4 ELSE tracker_logs.value END,
-       note = CASE WHEN $8 = 1 THEN $5 ELSE tracker_logs.note END,
+       value = CASE WHEN $7 = 1 THEN $4
+                    WHEN tracker_logs.deleted_at IS NOT NULL THEN NULL
+                    ELSE tracker_logs.value END,
+       note = CASE WHEN $8 = 1 THEN $5
+                   WHEN tracker_logs.deleted_at IS NOT NULL THEN ''
+                   ELSE tracker_logs.note END,
        updated_at = $6,
        deleted_at = NULL`,
     [id, trackerId, logDate, valueParam, noteParam, now, hasValue, hasNote]
   );
 
   await emitDbChanged("habits");
+  return reloadTrackerLog(db, trackerId, logDate);
+}
 
+async function reloadTrackerLog(
+  db: Db,
+  trackerId: string,
+  logDate: string
+): Promise<TrackerLog> {
   const rows = await db.select<TrackerLog[]>(
     `SELECT ${TRACKER_LOG_COLS}
      FROM tracker_logs
@@ -294,6 +348,37 @@ export async function upsertTrackerLog(
     throw new Error(`Failed to reload tracker_log for ${trackerId} on ${logDate}`);
   }
   return rows[0];
+}
+
+/** Atomic add of `delta` to a day's value; result is clamped to `minValue` (null = no clamp). */
+export async function incrementTrackerLog(
+  trackerId: string,
+  logDate: string,
+  delta: number,
+  minValue: number | null = 0
+): Promise<TrackerLog> {
+  const db = await getDb();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const initial = minValue !== null && delta < minValue ? minValue : delta;
+
+  await db.execute(
+    `INSERT INTO tracker_logs (
+       id, tracker_id, log_date, value, note, created_at, updated_at, deleted_at
+     ) VALUES ($1, $2, $3, $4, '', $5, $5, NULL)
+     ON CONFLICT(tracker_id, log_date) DO UPDATE SET
+       value = CASE
+         WHEN $6 IS NOT NULL AND (COALESCE(CASE WHEN tracker_logs.deleted_at IS NULL THEN tracker_logs.value END, 0) + $7) < $6 THEN $6
+         ELSE COALESCE(CASE WHEN tracker_logs.deleted_at IS NULL THEN tracker_logs.value END, 0) + $7
+       END,
+       note = CASE WHEN tracker_logs.deleted_at IS NOT NULL THEN '' ELSE tracker_logs.note END,
+       updated_at = $5,
+       deleted_at = NULL`,
+    [id, trackerId, logDate, initial, now, minValue, delta]
+  );
+
+  await emitDbChanged("habits");
+  return reloadTrackerLog(db, trackerId, logDate);
 }
 
 export async function getRollingAverage(
@@ -325,6 +410,7 @@ export async function getStackEventsForDate(
     `SELECT ${STACK_EVENT_COLS}
      FROM tracker_stack_events
      WHERE log_date = $1 AND deleted_at IS NULL
+       AND EXISTS (SELECT 1 FROM trackers t WHERE t.id = tracker_stack_events.tracker_id AND t.deleted_at IS NULL)
      ORDER BY logged_at ASC, created_at ASC`,
     [logDate]
   );

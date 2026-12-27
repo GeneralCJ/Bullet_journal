@@ -121,6 +121,12 @@ pub fn run() {
             sql: include_str!("../migrations/002_pomodoro.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "add_tracker_log_date_indexes",
+            sql: include_str!("../migrations/003_tracker_indexes.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     let pomodoro_manager = pomodoro::PomodoroManager::new();

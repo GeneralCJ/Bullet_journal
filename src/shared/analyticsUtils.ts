@@ -1,6 +1,10 @@
 import type { Tracker, TrackerConfig } from "../db/types";
 import { addMonthsToMonthKey } from "./calendarUtils";
-import { addDaysToDateKey, parseLocalDateKey } from "./dateUtils";
+import {
+  addDaysToDateKey,
+  parseLocalDateKey,
+  toLocalDateKey,
+} from "./dateUtils";
 import { formatMinutes } from "./timeParser";
 import { formatDuration } from "./trackerUtils";
 
@@ -41,6 +45,144 @@ export function getInclusiveDayCount(
   return Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1);
 }
 
+/** Percent that never rounds up to 100 unless the goal is truly met; null = no denominator. */
+export function computeHonestPercent(
+  numerator: number,
+  denominator: number
+): number | null {
+  if (!(denominator > 0)) return null;
+  if (numerator >= denominator) return 100;
+  return Math.max(0, Math.min(99, Math.floor((numerator / denominator) * 100)));
+}
+
+/** First day a habit can be judged: later of window start and (earliest of created/first log). */
+export function getActiveWindowStart(
+  windowStart: string,
+  createdAtIso: string,
+  firstLogDate: string | null,
+  windowEnd: string
+): string | null {
+  const created = new Date(createdAtIso);
+  const createdKey = Number.isNaN(created.getTime())
+    ? null
+    : toLocalDateKey(created);
+  let tracked: string | null = createdKey;
+  if (firstLogDate && (tracked === null || firstLogDate < tracked)) {
+    tracked = firstLogDate;
+  }
+  const effective =
+    tracked === null || windowStart > tracked ? windowStart : tracked;
+  return effective > windowEnd ? null : effective;
+}
+
+/** Circular mean/SD of minutes-of-day so 23:50 and 00:10 average to midnight, not noon. */
+export function computeCircularTimeStats(
+  minutesValues: number[]
+): { meanMinutes: number; sdMinutes: number } | null {
+  const n = minutesValues.length;
+  if (n === 0) return null;
+  let sinSum = 0;
+  let cosSum = 0;
+  for (const m of minutesValues) {
+    const a = (m / 1440) * 2 * Math.PI;
+    sinSum += Math.sin(a);
+    cosSum += Math.cos(a);
+  }
+  const meanSin = sinSum / n;
+  const meanCos = cosSum / n;
+  const angle = Math.atan2(meanSin, meanCos);
+  const meanMinutes =
+    (((Math.round((angle / (2 * Math.PI)) * 1440) % 1440) + 1440) % 1440);
+  const r = Math.hypot(meanSin, meanCos);
+  const sdMinutes =
+    n <= 1 || r >= 1 - 1e-12
+      ? 0
+      : Math.round(
+          (1440 / (2 * Math.PI)) * Math.sqrt(-2 * Math.log(Math.max(r, 1e-9)))
+        );
+  return { meanMinutes, sdMinutes };
+}
+
+function quantile(sorted: number[], q: number): number {
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+export function computeMedian(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return quantile([...values].sort((a, b) => a - b), 0.5);
+}
+
+export function computeQuantiles(values: number[]): {
+  min: number;
+  q25: number;
+  median: number;
+  q75: number;
+  max: number;
+} | null {
+  if (values.length === 0) return null;
+  const s = [...values].sort((a, b) => a - b);
+  return {
+    min: s[0],
+    q25: quantile(s, 0.25),
+    median: quantile(s, 0.5),
+    q75: quantile(s, 0.75),
+    max: s[s.length - 1],
+  };
+}
+
+/** OLS slope per week from (dayOffset, value) points; needs >= 3 points and x variance. */
+export function computeLinearSlopePerWeek(
+  points: Array<{ dayOffset: number; value: number }>
+): number | null {
+  const n = points.length;
+  if (n < 3) return null;
+  const mx = points.reduce((a, p) => a + p.dayOffset, 0) / n;
+  const my = points.reduce((a, p) => a + p.value, 0) / n;
+  let sxx = 0;
+  let sxy = 0;
+  for (const p of points) {
+    sxx += (p.dayOffset - mx) ** 2;
+    sxy += (p.dayOffset - mx) * (p.value - my);
+  }
+  if (sxx === 0) return null;
+  return (sxy / sxx) * 7;
+}
+
+export function formatSmartNumber(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  return String(Number(value.toFixed(2)));
+}
+
+/** Round tick positions to 30m / 60m / 120m grid depending on span. */
+export function buildTimeAxisTicks(
+  minMinutes: number,
+  maxMinutes: number
+): number[] {
+  const lo = Math.min(minMinutes, maxMinutes);
+  const hi = Math.max(minMinutes, maxMinutes);
+  const span = hi - lo;
+  const step = span <= 180 ? 30 : span <= 480 ? 60 : 120;
+  let start = Math.floor(lo / step) * step;
+  let end = Math.ceil(hi / step) * step;
+  if (start === end) {
+    start -= step;
+    end += step;
+  }
+  const ticks: number[] = [];
+  for (let t = start; t <= end; t += step) {
+    ticks.push(t);
+  }
+  return ticks;
+}
+
+/** Sunday-start week key (the Sunday's date). */
+export function getSundayWeekKey(dateKey: string): string {
+  return addDaysToDateKey(dateKey, -parseLocalDateKey(dateKey).getDay());
+}
+
 export function getAnalyticsMonthKeys(
   anchorDate: string,
   range: AnalyticsRange
@@ -69,20 +211,17 @@ export function getAnalyticsDateBounds(
     };
   }
 
-  const weeks = range === "6M" ? 26 : 52;
-  const anchorDow = parseLocalDateKey(anchorDate).getDay();
-  const currentWeekSunday = addDaysToDateKey(anchorDate, -anchorDow);
-  const rollingStart = addDaysToDateKey(currentWeekSunday, -(weeks - 1) * 7);
-  const months = getAnalyticsMonthKeys(anchorDate, range);
-  const firstMonthStart = `${months[0]}-01`;
-  const startDate = firstMonthStart < rollingStart ? firstMonthStart : rollingStart;
-  const totalDays = getInclusiveDayCount(startDate, anchorDate);
+  // Aligned to the calendar months shown in the heatmap / monthly summary.
+  const startDate = `${getAnalyticsMonthKeys(anchorDate, range)[0]}-01`;
 
   return {
     startDate,
     endDate: anchorDate,
-    gridStartDate: startDate,
-    totalDays,
+    gridStartDate: addDaysToDateKey(
+      startDate,
+      -parseLocalDateKey(startDate).getDay()
+    ),
+    totalDays: getInclusiveDayCount(startDate, anchorDate),
   };
 }
 
@@ -105,8 +244,7 @@ export function computeStreaksFromActiveDates(
       ? anchorDate
       : addDaysToDateKey(anchorDate, -1);
 
-    for (let i = 0; i < 400; i++) {
-      if (!dateSet.has(cursor)) break;
+    while (dateSet.has(cursor)) {
       currentStreak++;
       cursor = addDaysToDateKey(cursor, -1);
     }
@@ -226,6 +364,25 @@ export function getHeatmapCellAppearance(
       bgColor: hardSlip ? "var(--ink-red-deep)" : "var(--ink-red-soft)",
       label: formattedValue,
       isDarkFill: hardSlip,
+    };
+  }
+
+  if (tracker.metric_type === "time") {
+    // Clock times: ratio is meaningless; judge by distance below target.
+    if (isGoalMetForValue(tracker, config, value)) {
+      return {
+        bgColor: "var(--ink-green-deep)",
+        label: formattedValue,
+        isDarkFill: true,
+      };
+    }
+    const normVal = normalizeRolloverMinutes(value, config.isEveningRollover);
+    const normTarget = normalizeRolloverMinutes(target, config.isEveningRollover);
+    const soft = normTarget - normVal <= 60;
+    return {
+      bgColor: soft ? "var(--ink-red-soft)" : "var(--ink-red-deep)",
+      label: formattedValue,
+      isDarkFill: !soft,
     };
   }
 

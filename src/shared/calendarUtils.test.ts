@@ -23,6 +23,8 @@ describe("calendarUtils", () => {
       5,
     ]);
     expect(rows[0].weekNumber).toBe(49);
+    // Sun Dec 6 - Sat Dec 12 belongs to ISO week 50 (Thursday Dec 10)
+    expect(rows[1].weekNumber).toBe(50);
     expect(rows[rows.length - 1].cells[4]?.day).toBe(31);
   });
 

@@ -30,7 +30,7 @@ export function calculateDayScore({
     };
   }
 
-  if (rawPercent === null) {
+  if (percent === null) {
     return {
       score: 0,
       source: "auto",
@@ -41,11 +41,11 @@ export function calculateDayScore({
   }
 
   let score: DayScoreValue;
-  if (rawPercent <= 25) {
+  if (percent <= 25) {
     score = -2;
-  } else if (rawPercent <= 50) {
+  } else if (percent <= 50) {
     score = -1;
-  } else if (rawPercent <= 75) {
+  } else if (percent <= 75) {
     score = 1;
   } else {
     score = 2;

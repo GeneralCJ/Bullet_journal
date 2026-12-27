@@ -24,6 +24,8 @@ import {
   parseHHMMToMinutes,
   parseTrackerConfig,
 } from "../../shared/trackerUtils";
+import type { SparklinePoint } from "../../db/repositories/analyticsRepo";
+import { HabitSparkline } from "./HabitSparkline";
 import { TrackerModal } from "./TrackerModal";
 import { TrackerSheetModal } from "./TrackerSheetModal";
 import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
@@ -45,7 +47,13 @@ interface TrackerCardProps {
   stackEvents: TrackerStackEvent[];
   rollingAvg: number | null | undefined;
   streak: number | undefined;
+  sparkline: SparklinePoint[] | undefined;
   onLogValue: (trackerId: string, value: number | null) => Promise<void>;
+  onIncrementValue: (
+    trackerId: string,
+    delta: number,
+    minValue?: number | null
+  ) => Promise<void>;
   onLogNote: (trackerId: string, note: string) => Promise<void>;
   onLogStackChip: (trackerId: string, itemKey: string) => Promise<void>;
   onEditStackEventTime: (eventId: string, hhmm: string) => Promise<boolean>;
@@ -63,7 +71,9 @@ function TrackerCard({
   stackEvents,
   rollingAvg,
   streak,
+  sparkline,
   onLogValue,
+  onIncrementValue,
   onLogNote,
   onLogStackChip,
   onEditStackEventTime,
@@ -82,15 +92,6 @@ function TrackerCard({
     selectedDate
   );
 
-  const [numberDraft, setNumberDraft] = useState("");
-  const [timeDraft, setTimeDraft] = useState("");
-  const [durationDraft, setDurationDraft] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState("");
-  const [editingEventId, setEditingEventId] = useState<string | null>(null);
-  const [editingEventTime, setEditingEventTime] = useState("");
-  const contextKeyRef = useRef(`${tracker.id}:${selectedDate}`);
-
   const savedNumber =
     log?.value !== null && log?.value !== undefined ? String(log.value) : "";
   const savedTime =
@@ -100,6 +101,16 @@ function TrackerCard({
   const savedDuration =
     log?.value !== null && log?.value !== undefined ? String(log.value) : "";
   const savedNote = log?.note ?? "";
+
+  const [numberDraft, setNumberDraft] = useState(savedNumber);
+  const [timeDraft, setTimeDraft] = useState(savedTime);
+  const [durationDraft, setDurationDraft] = useState(savedDuration);
+  const [noteOpen, setNoteOpen] = useState(Boolean(savedNote.trim()));
+  const [noteDraft, setNoteDraft] = useState(savedNote);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editingEventTime, setEditingEventTime] = useState("");
+  const [editingEventInvalid, setEditingEventInvalid] = useState(false);
+  const contextKeyRef = useRef(`${tracker.id}:${selectedDate}`);
 
   const numberDirty = numberDraft !== savedNumber;
   const timeDirty = timeDraft !== savedTime;
@@ -116,6 +127,7 @@ function TrackerCard({
   noteDirtyRef.current = noteDirty;
 
   useEffect(() => {
+    // Compute once, before updating the ref, so every draft sees the same answer.
     const nextKey = `${tracker.id}:${selectedDate}`;
     const contextChanged = contextKeyRef.current !== nextKey;
     contextKeyRef.current = nextKey;
@@ -129,16 +141,11 @@ function TrackerCard({
     if (contextChanged || !durationDirtyRef.current) {
       setDurationDraft(savedDuration);
     }
-  }, [savedNumber, savedTime, savedDuration, selectedDate, tracker.id]);
-
-  useEffect(() => {
-    const nextKey = `${tracker.id}:${selectedDate}`;
-    const isSameContext = contextKeyRef.current === nextKey;
-    if (!isSameContext || !noteDirtyRef.current) {
+    if (contextChanged || !noteDirtyRef.current) {
       setNoteDraft(savedNote);
-      setNoteOpen(Boolean(savedNote.trim()));
+      if (contextChanged) setNoteOpen(Boolean(savedNote.trim()));
     }
-  }, [savedNote, selectedDate, tracker.id]);
+  }, [savedNumber, savedTime, savedDuration, savedNote, selectedDate, tracker.id]);
 
   const currentVal = log?.value ?? null;
   const hasNote = Boolean(log?.note?.trim());
@@ -152,7 +159,7 @@ function TrackerCard({
       return;
     }
     const parsed = Number(trimmed);
-    if (!Number.isNaN(parsed) && parsed !== currentVal) {
+    if (Number.isFinite(parsed) && parsed !== currentVal) {
       await onLogValue(tracker.id, parsed);
     }
   }
@@ -180,8 +187,11 @@ function TrackerCard({
       return;
     }
     const parsed = Number(trimmed);
-    if (!Number.isNaN(parsed) && parsed >= 0 && parsed !== currentVal) {
-      await onLogValue(tracker.id, Math.round(parsed));
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      const rounded = Math.round(parsed);
+      // Normalise the draft so a saved decimal doesn't stay "dirty".
+      setDurationDraft(String(rounded));
+      if (rounded !== currentVal) await onLogValue(tracker.id, rounded);
     }
   }
 
@@ -248,6 +258,16 @@ function TrackerCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {sparkline && (
+            <HabitSparkline
+              points={sparkline}
+              variant={
+                tracker.metric_type === "boolean" || isAvoid ? "ticks" : "line"
+              }
+              isAvoid={isAvoid}
+              label={`${tracker.name}: last 30 days`}
+            />
+          )}
           <button
             type="button"
             onClick={() => setNoteOpen((prev) => !prev)}
@@ -330,7 +350,10 @@ function TrackerCard({
                   currentVal === 1
                     ? "var(--ink-green-deep)"
                     : "var(--paper-rule-strong)",
-                color: currentVal === 1 ? "#FAF7F2" : "var(--ink-primary)",
+                color:
+                  currentVal === 1
+                    ? "var(--ink-on-semantic)"
+                    : "var(--ink-primary)",
               }}
             >
               <Check className="h-3.5 w-3.5" />
@@ -352,7 +375,10 @@ function TrackerCard({
                   currentVal === 0
                     ? "var(--ink-red-deep)"
                     : "var(--paper-rule-strong)",
-                color: currentVal === 0 ? "#FAF7F2" : "var(--ink-red-deep)",
+                color:
+                  currentVal === 0
+                    ? "var(--ink-on-semantic)"
+                    : "var(--ink-red-deep)",
               }}
             >
               <X className="h-3.5 w-3.5" />
@@ -389,7 +415,9 @@ function TrackerCard({
                   ? "var(--ink-green-deep)"
                   : "var(--paper-rule-strong)",
               color:
-                currentVal && currentVal >= 1 ? "#FAF7F2" : "var(--ink-primary)",
+                currentVal && currentVal >= 1
+                  ? "var(--ink-on-semantic)"
+                  : "var(--ink-primary)",
             }}
           >
             <Check className="h-3.5 w-3.5" />
@@ -416,10 +444,9 @@ function TrackerCard({
               <button
                 type="button"
                 aria-label="Decrement count"
-                onClick={() =>
-                  onLogValue(tracker.id, Math.max(0, (currentVal ?? 0) - 1))
-                }
-                className="flex h-7 w-7 items-center justify-center rounded border"
+                disabled={currentVal === null || currentVal <= 0}
+                onClick={() => onIncrementValue(tracker.id, -1, 0)}
+                className="flex h-7 w-7 items-center justify-center rounded border disabled:opacity-40"
                 style={{
                   backgroundColor: "var(--paper-surface)",
                   borderColor: "var(--paper-rule-strong)",
@@ -443,9 +470,7 @@ function TrackerCard({
               <button
                 type="button"
                 aria-label="Increment count"
-                onClick={() =>
-                  onLogValue(tracker.id, (currentVal ?? 0) + 1)
-                }
+                onClick={() => onIncrementValue(tracker.id, 1, 0)}
                 className="flex h-7 w-7 items-center justify-center rounded border"
                 style={{
                   backgroundColor: "var(--paper-surface)",
@@ -455,10 +480,26 @@ function TrackerCard({
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
+
+              {isAvoid && currentVal === null && (
+                <button
+                  type="button"
+                  onClick={() => onLogValue(tracker.id, 0)}
+                  className="rounded border px-2 py-1 text-xs font-medium"
+                  style={{
+                    backgroundColor: "var(--paper-surface)",
+                    borderColor: "var(--ink-green-deep)",
+                    color: "var(--ink-green-deep)",
+                  }}
+                >
+                  0 Clean
+                </button>
+              )}
             </div>
           </div>
 
-          {tracker.target_value !== null && tracker.target_value > 0 && (
+          {tracker.target_value !== null &&
+            (tracker.target_value > 0 || isLteTarget) && (
             <div
               className="h-1.5 w-full overflow-hidden rounded-full"
               style={{ backgroundColor: "var(--paper-surface)" }}
@@ -466,10 +507,18 @@ function TrackerCard({
               <div
                 className="h-full transition-all"
                 style={{
-                  width: `${Math.min(
-                    100,
-                    ((currentVal ?? 0) / tracker.target_value) * 100
-                  )}%`,
+                  width: `${
+                    isLteTarget && currentVal === 0
+                      ? 100
+                      : tracker.target_value > 0
+                        ? Math.min(
+                            100,
+                            ((currentVal ?? 0) / tracker.target_value) * 100
+                          )
+                        : (currentVal ?? 0) > 0
+                          ? 100
+                          : 0
+                  }%`,
                   backgroundColor: isLteTarget
                     ? (currentVal ?? 0) <= tracker.target_value
                       ? "var(--ink-green-deep)"
@@ -610,9 +659,7 @@ function TrackerCard({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() =>
-                  onLogValue(tracker.id, (currentVal ?? 0) + 30)
-                }
+                onClick={() => onIncrementValue(tracker.id, 30, 0)}
                 className="rounded border px-2 py-1 font-mono text-xs"
                 style={{
                   backgroundColor: "var(--paper-surface)",
@@ -624,9 +671,7 @@ function TrackerCard({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  onLogValue(tracker.id, (currentVal ?? 0) + 60)
-                }
+                onClick={() => onIncrementValue(tracker.id, 60, 0)}
                 className="rounded border px-2 py-1 font-mono text-xs"
                 style={{
                   backgroundColor: "var(--paper-surface)",
@@ -636,6 +681,20 @@ function TrackerCard({
               >
                 +60m
               </button>
+              {isAvoid && currentVal === null && (
+                <button
+                  type="button"
+                  onClick={() => onLogValue(tracker.id, 0)}
+                  className="rounded border px-2 py-1 text-xs font-medium"
+                  style={{
+                    backgroundColor: "var(--paper-surface)",
+                    borderColor: "var(--ink-green-deep)",
+                    color: "var(--ink-green-deep)",
+                  }}
+                >
+                  0 Clean
+                </button>
+              )}
               <input
                 type="number"
                 min={0}
@@ -728,7 +787,10 @@ function TrackerCard({
                         type="time"
                         autoFocus
                         value={editingEventTime}
-                        onChange={(e) => setEditingEventTime(e.target.value)}
+                        onChange={(e) => {
+                          setEditingEventTime(e.target.value);
+                          setEditingEventInvalid(false);
+                        }}
                         onKeyDown={(e) => {
                           handleEnterOnlyKeyDown(
                             e,
@@ -736,12 +798,22 @@ function TrackerCard({
                               void onEditStackEventTime(
                                 ev.id,
                                 editingEventTime
-                              ).then(() => setEditingEventId(null));
+                              ).then((ok) => {
+                                if (ok) setEditingEventId(null);
+                                else setEditingEventInvalid(true);
+                              });
                             },
                             () => setEditingEventId(null)
                           );
                         }}
-                        className="bg-transparent font-mono text-[11px] focus:outline-none"
+                        title={editingEventInvalid ? "Enter a valid time" : undefined}
+                        aria-invalid={editingEventInvalid}
+                        className="rounded border bg-transparent font-mono text-[11px] focus:outline-none"
+                        style={{
+                          borderColor: editingEventInvalid
+                            ? "var(--ink-red-deep)"
+                            : "transparent",
+                        }}
                       />
                     ) : (
                       <button
@@ -749,6 +821,7 @@ function TrackerCard({
                         title="Click to edit timestamp"
                         onClick={() => {
                           setEditingEventId(ev.id);
+                          setEditingEventInvalid(false);
                           setEditingEventTime(formatMinutes(ev.logged_at));
                         }}
                         className="hover:underline"
@@ -830,12 +903,14 @@ export function TodayHabitsPane({
     stackEventsByTrackerId,
     rollingAverages,
     streaks,
+    sparklines,
     loading,
     error,
     saveTracker,
     setTrackerArchived,
     deleteTracker,
     logValue,
+    incrementValue,
     logNote,
     logStackChip,
     editStackEventTime,
@@ -940,14 +1015,16 @@ export function TodayHabitsPane({
         <div className="space-y-3">
           {activeTrackers.map((tracker) => (
             <TrackerCard
-              key={tracker.id}
+              key={`${tracker.id}:${selectedDate}`}
               tracker={tracker}
               selectedDate={selectedDate}
               log={logsByTrackerId.get(tracker.id)}
               stackEvents={stackEventsByTrackerId.get(tracker.id) ?? []}
               rollingAvg={rollingAverages[tracker.id]}
               streak={streaks[tracker.id]}
+              sparkline={sparklines[tracker.id]}
               onLogValue={logValue}
+              onIncrementValue={incrementValue}
               onLogNote={logNote}
               onLogStackChip={logStackChip}
               onEditStackEventTime={editStackEventTime}

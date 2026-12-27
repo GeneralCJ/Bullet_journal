@@ -51,33 +51,50 @@ const SCORE_DOT_COLORS: Record<DayScoreValue, string> = {
 
 function CompactHabitRow({
   tracker,
+  todayDate,
   log,
   stackEvents,
   onLogValue,
+  onIncrementValue,
   onLogStackChip,
 }: {
   tracker: Tracker;
+  todayDate: string;
   log: TrackerLog | undefined;
   stackEvents: TrackerStackEvent[];
   onLogValue: (trackerId: string, value: number | null) => Promise<void>;
+  onIncrementValue: (
+    trackerId: string,
+    delta: number,
+    minValue?: number | null
+  ) => Promise<void>;
   onLogStackChip: (trackerId: string, itemKey: string) => Promise<number>;
 }) {
   const config = parseTrackerConfig(tracker.config_json);
   const isAvoid = config.habitPolarity === "avoid";
   const currentVal = log?.value ?? null;
-  const [numberDraft, setNumberDraft] = useState("");
-  const [timeDraft, setTimeDraft] = useState("");
-  const [flashChip, setFlashChip] = useState<string | null>(null);
-
   const savedNumber = currentVal !== null ? String(currentVal) : "";
   const savedTime = currentVal !== null ? formatMinutes(currentVal) : "";
+  const [numberDraft, setNumberDraft] = useState(savedNumber);
+  const [timeDraft, setTimeDraft] = useState(savedTime);
+  const [flashChip, setFlashChip] = useState<string | null>(null);
+  const contextKeyRef = useRef(`${tracker.id}:${todayDate}`);
+
   const numberDirty = numberDraft !== savedNumber;
   const timeDirty = timeDraft !== savedTime;
+  const numberDirtyRef = useRef(false);
+  const timeDirtyRef = useRef(false);
+  numberDirtyRef.current = numberDirty;
+  timeDirtyRef.current = timeDirty;
 
+  // Background syncs must not clobber what the user is typing.
   useEffect(() => {
-    setNumberDraft(savedNumber);
-    setTimeDraft(savedTime);
-  }, [savedNumber, savedTime, tracker.id]);
+    const nextKey = `${tracker.id}:${todayDate}`;
+    const contextChanged = contextKeyRef.current !== nextKey;
+    contextKeyRef.current = nextKey;
+    if (contextChanged || !numberDirtyRef.current) setNumberDraft(savedNumber);
+    if (contextChanged || !timeDirtyRef.current) setTimeDraft(savedTime);
+  }, [savedNumber, savedTime, tracker.id, todayDate]);
 
   async function commitNumber() {
     const trimmed = numberDraft.trim();
@@ -86,7 +103,7 @@ function CompactHabitRow({
       return;
     }
     const parsed = Number(trimmed);
-    if (!Number.isNaN(parsed) && parsed !== currentVal) {
+    if (Number.isFinite(parsed) && parsed !== currentVal) {
       await onLogValue(tracker.id, parsed);
     }
   }
@@ -143,7 +160,10 @@ function CompactHabitRow({
                   currentVal === 1
                     ? "var(--ink-green-deep)"
                     : "var(--paper-rule-strong)",
-                color: currentVal === 1 ? "#FAF7F2" : "var(--ink-primary)",
+                color:
+                  currentVal === 1
+                    ? "var(--ink-on-semantic)"
+                    : "var(--ink-primary)",
               }}
             >
               <Check className="h-3 w-3" />
@@ -164,7 +184,10 @@ function CompactHabitRow({
                   currentVal === 0
                     ? "var(--ink-red-deep)"
                     : "var(--paper-rule-strong)",
-                color: currentVal === 0 ? "#FAF7F2" : "var(--ink-red-deep)",
+                color:
+                  currentVal === 0
+                    ? "var(--ink-on-semantic)"
+                    : "var(--ink-red-deep)",
               }}
             >
               <X className="h-3 w-3" />
@@ -190,7 +213,9 @@ function CompactHabitRow({
                   ? "var(--ink-green-deep)"
                   : "var(--paper-rule-strong)",
               color:
-                currentVal && currentVal >= 1 ? "#FAF7F2" : "var(--ink-primary)",
+                currentVal && currentVal >= 1
+                  ? "var(--ink-on-semantic)"
+                  : "var(--ink-primary)",
             }}
           >
             <Check className="h-3 w-3" />
@@ -203,10 +228,9 @@ function CompactHabitRow({
             <button
               type="button"
               aria-label={`Decrement ${tracker.name}`}
-              onClick={() =>
-                onLogValue(tracker.id, Math.max(0, (currentVal ?? 0) - 1))
-              }
-              className="flex h-6 w-6 items-center justify-center rounded border"
+              disabled={currentVal === null || currentVal <= 0}
+              onClick={() => onIncrementValue(tracker.id, -1, 0)}
+              className="flex h-6 w-6 items-center justify-center rounded border disabled:opacity-40"
               style={{
                 backgroundColor: "var(--paper-surface)",
                 borderColor: "var(--paper-rule-strong)",
@@ -222,7 +246,7 @@ function CompactHabitRow({
             <button
               type="button"
               aria-label={`Increment ${tracker.name}`}
-              onClick={() => onLogValue(tracker.id, (currentVal ?? 0) + 1)}
+              onClick={() => onIncrementValue(tracker.id, 1, 0)}
               className="flex h-6 w-6 items-center justify-center rounded border"
               style={{
                 backgroundColor: "var(--paper-surface)",
@@ -232,6 +256,19 @@ function CompactHabitRow({
             >
               <Plus className="h-3 w-3" />
             </button>
+            {isAvoid && currentVal === null && (
+              <button
+                type="button"
+                onClick={() => onLogValue(tracker.id, 0)}
+                className="rounded border px-1.5 py-0.5 font-mono text-[10px]"
+                style={{
+                  borderColor: "var(--ink-green-deep)",
+                  color: "var(--ink-green-deep)",
+                }}
+              >
+                0 Clean
+              </button>
+            )}
           </div>
         )}
 
@@ -330,7 +367,7 @@ function CompactHabitRow({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => onLogValue(tracker.id, (currentVal ?? 0) + 30)}
+              onClick={() => onIncrementValue(tracker.id, 30, 0)}
               className="rounded border px-2 py-0.5 font-mono text-xs hover:opacity-90"
               style={{
                 backgroundColor: "var(--btn-secondary-bg)",
@@ -340,6 +377,19 @@ function CompactHabitRow({
             >
               +30m
             </button>
+            {isAvoid && currentVal === null && (
+              <button
+                type="button"
+                onClick={() => onLogValue(tracker.id, 0)}
+                className="rounded border px-2 py-0.5 font-mono text-xs"
+                style={{
+                  borderColor: "var(--ink-green-deep)",
+                  color: "var(--ink-green-deep)",
+                }}
+              >
+                0 Clean
+              </button>
+            )}
             <span
               className="font-mono text-xs"
               style={{ color: "var(--ink-secondary)" }}
@@ -382,7 +432,9 @@ function CompactHabitRow({
                     : countToday > 0
                       ? "var(--ink-accent)"
                       : "var(--paper-rule-strong)",
-                  color: flashed ? "#FAF7F2" : "var(--ink-primary)",
+                  color: flashed
+                    ? "var(--ink-on-semantic)"
+                    : "var(--ink-primary)",
                 }}
               >
                 {flashed
@@ -418,6 +470,7 @@ export function WidgetApp() {
     quickAddEntry,
     toggleEntryStatus,
     logHabitValue,
+    incrementHabitValue,
     logStackChip,
     handleWndChange,
     saveWndNote,
@@ -801,11 +854,13 @@ export function WidgetApp() {
             <div className="border-t" style={{ borderColor: "var(--paper-rule)" }}>
               {pinnedTrackers.map((tracker) => (
                 <CompactHabitRow
-                  key={tracker.id}
+                  key={`${tracker.id}:${todayDate}`}
                   tracker={tracker}
+                  todayDate={todayDate}
                   log={logsByTrackerId.get(tracker.id)}
                   stackEvents={stackEventsByTrackerId.get(tracker.id) ?? []}
                   onLogValue={logHabitValue}
+                  onIncrementValue={incrementHabitValue}
                   onLogStackChip={logStackChip}
                 />
               ))}

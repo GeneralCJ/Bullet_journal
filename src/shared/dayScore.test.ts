@@ -29,6 +29,12 @@ describe("calculateDayScore", () => {
     ).toBe(-1);
   });
 
+  it("scores by the rounded percent so a displayed 50% never scores +1", () => {
+    const r = calculateDayScore({ completedTasks: 1001, totalTasks: 2000, overrideScore: null });
+    expect(r.percent).toBe(50);
+    expect(r.score).toBe(-1);
+  });
+
   it("flips to Soft Green (+1) for >50% up to 75%", () => {
     expect(
       calculateDayScore({ completedTasks: 101, totalTasks: 200, overrideScore: null }).score

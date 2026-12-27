@@ -23,6 +23,8 @@ export function PaperTooltip({
   const firstPayload = payload[0]?.payload;
   const note =
     typeof firstPayload?.note === "string" ? firstPayload.note.trim() : "";
+  const meta =
+    typeof firstPayload?.meta === "string" ? firstPayload.meta.trim() : "";
 
   return (
     <div
@@ -77,6 +79,15 @@ export function PaperTooltip({
           );
         })}
       </div>
+
+      {meta && (
+        <p
+          className="mt-1 font-mono text-[10px]"
+          style={{ color: "var(--ink-muted)" }}
+        >
+          {meta}
+        </p>
+      )}
 
       {note && (
         <p

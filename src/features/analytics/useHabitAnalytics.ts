@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useDbSubscription } from "../../db/events";
+import { isTauriRuntime, useDbSubscription } from "../../db/events";
 import {
+  getBooleanTrendSeries,
+  getCountSeries,
   getDailyCellsForRange,
   getDurationSeries,
-  getMonthlyAdherenceSummary,
   getNumericOrTime1MSeries,
   getStackAnalytics,
   getTrackerKpiSummary,
+  getWeekdayBreakdown,
   getWeeklyBandSeries,
+  type CountSeriesPoint,
   type DailyCellRecord,
   type DailyMetricPoint,
   type DurationAggregatePoint,
-  type PeriodAdherencePoint,
-  type StackDaySummary,
-  type StackItemAdherence,
+  type StackAnalytics,
   type TrackerKpiSummary,
+  type WeekdayBreakdownPoint,
   type WeeklyBandPoint,
 } from "../../db/repositories/analyticsRepo";
 import {
@@ -31,6 +33,16 @@ import {
   type AnalyticsRange,
 } from "../../shared/analyticsUtils";
 import { getHeatmapWindow } from "../../shared/calendarUtils";
+
+const EMPTY_ARRAY: never[] = [];
+const EMPTY_STACK: StackAnalytics = {
+  itemAdherence: [],
+  dailySummaries: [],
+  dailyCompletionSeries: [],
+  timeScatterEvents: [],
+};
+type BooleanTrendResult = Awaited<ReturnType<typeof getBooleanTrendSeries>>;
+const EMPTY_BOOLEAN: BooleanTrendResult = { points: [], avoidStreak: [] };
 
 export function useHabitAnalytics(
   initialTrackerId: string | null,
@@ -50,16 +62,22 @@ export function useHabitAnalytics(
     DurationAggregatePoint[]
   >([]);
   const [dailyCells, setDailyCells] = useState<DailyCellRecord[]>([]);
-  const [monthlyAdherence, setMonthlyAdherence] = useState<
-    PeriodAdherencePoint[]
+  const [countSeries, setCountSeries] = useState<CountSeriesPoint[]>([]);
+  const [booleanTrend, setBooleanTrend] =
+    useState<BooleanTrendResult>(EMPTY_BOOLEAN);
+  const [weekdayBreakdown, setWeekdayBreakdown] = useState<
+    WeekdayBreakdownPoint[]
   >([]);
-  const [stackData, setStackData] = useState<{
-    itemAdherence: StackItemAdherence[];
-    dailySummaries: StackDaySummary[];
-  }>({ itemAdherence: [], dailySummaries: [] });
+  const [stackData, setStackData] = useState<StackAnalytics>(EMPTY_STACK);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  // Identifies which tracker/range/date the stored series belong to, so stale data is never shown.
+  const [loadedKey, setLoadedKey] = useState("");
 
   const requestSeqRef = useRef(0);
+  const selectedIdRef = useRef(selectedTrackerId);
+  selectedIdRef.current = selectedTrackerId;
+  const autoSelectedRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (initialTrackerId) {
@@ -86,18 +104,23 @@ export function useHabitAnalytics(
   const loadAnalytics = useCallback(async () => {
     const seq = ++requestSeqRef.current;
     setLoading(true);
+    setError(null);
     try {
       const loadedAll = await listTrackers(true);
       if (seq !== requestSeqRef.current) return;
       setAllTrackers(loadedAll);
       const loadedTrackers = loadedAll.filter((t) => t.archived === 0);
+      const wantedId = selectedIdRef.current;
 
       const activeTracker =
-        loadedTrackers.find((t) => t.id === selectedTrackerId) ??
+        loadedTrackers.find((t) => t.id === wantedId) ??
         loadedTrackers[0] ??
         null;
 
-      if (activeTracker && activeTracker.id !== selectedTrackerId) {
+      if (activeTracker && activeTracker.id !== wantedId) {
+        // This load already targets the fallback; the selection effect must not reload again.
+        autoSelectedRef.current = activeTracker.id;
+        selectedIdRef.current = activeTracker.id;
         setSelectedTrackerId(activeTracker.id);
       }
 
@@ -105,6 +128,7 @@ export function useHabitAnalytics(
 
       if (!activeTracker) {
         setKpi(null);
+        setLoadedKey("");
         return;
       }
 
@@ -135,13 +159,15 @@ export function useHabitAnalytics(
           setDailySeries([]);
         }
       } else if (activeTracker.metric_type === "duration") {
-        const [kpiRes, durRes] = await Promise.all([
+        const [kpiRes, durRes, weekdayRes] = await Promise.all([
           kpiPromise,
-          getDurationSeries(activeTracker.id, range, anchorDate),
+          getDurationSeries(activeTracker, range, anchorDate),
+          getWeekdayBreakdown(activeTracker, range, anchorDate),
         ]);
         if (seq !== requestSeqRef.current) return;
         setKpi(kpiRes);
         setDurationSeries(durRes);
+        setWeekdayBreakdown(weekdayRes);
       } else if (activeTracker.metric_type === "stack") {
         const [kpiRes, sRes] = await Promise.all([
           kpiPromise,
@@ -156,68 +182,96 @@ export function useHabitAnalytics(
           dayWin.startDate < bounds.startDate
             ? dayWin.startDate
             : bounds.startDate;
-        const heatmapEndDate = dayWin.endDate;
-        const [kpiRes, cellsRes, monthlyRes] = await Promise.all([
-          kpiPromise,
-          getDailyCellsForRange(
-            activeTracker.id,
-            heatmapStart,
-            heatmapEndDate
-          ),
-          range === "1Y"
-            ? getMonthlyAdherenceSummary(activeTracker, anchorDate)
-            : Promise.resolve([]),
-        ]);
+        const heatmapEndDate =
+          dayWin.endDate < anchorDate ? dayWin.endDate : anchorDate;
+        const isCount = activeTracker.metric_type === "count";
+        const [kpiRes, cellsRes, weekdayRes, countRes, boolRes] =
+          await Promise.all([
+            kpiPromise,
+            getDailyCellsForRange(
+              activeTracker.id,
+              heatmapStart,
+              heatmapEndDate
+            ),
+            getWeekdayBreakdown(activeTracker, range, anchorDate),
+            isCount
+              ? getCountSeries(activeTracker, range, anchorDate)
+              : Promise.resolve<CountSeriesPoint[]>([]),
+            isCount
+              ? Promise.resolve(EMPTY_BOOLEAN)
+              : getBooleanTrendSeries(activeTracker, range, anchorDate),
+          ]);
         if (seq !== requestSeqRef.current) return;
         setKpi(kpiRes);
         setDailyCells(cellsRes);
-        setMonthlyAdherence(monthlyRes);
+        setWeekdayBreakdown(weekdayRes);
+        setCountSeries(countRes);
+        setBooleanTrend(boolRes);
       }
+      setLoadedKey(`${activeTracker.id}|${range}|${anchorDate}`);
     } catch (err) {
       console.error("Failed to load habit analytics:", err);
+      if (seq === requestSeqRef.current) {
+        setError("Could not load analytics from SQLite.");
+      }
     } finally {
       if (seq === requestSeqRef.current) {
         setLoading(false);
       }
     }
-  }, [anchorDate, range, selectedTrackerId]);
+  }, [anchorDate, range]);
 
   useEffect(() => {
+    if (autoSelectedRef.current === selectedTrackerId) {
+      autoSelectedRef.current = null;
+      return;
+    }
     void loadAnalytics();
-  }, [loadAnalytics]);
+  }, [loadAnalytics, selectedTrackerId]);
 
   useDbSubscription(["habits"], () => {
     void loadAnalytics();
   });
 
+  // Tauri's db-changed event also reaches this window; reload manually only in the browser.
+  const reloadIfNeeded = useCallback(async () => {
+    if (!isTauriRuntime()) await loadAnalytics();
+  }, [loadAnalytics]);
+
   const saveTracker = useCallback(
     async (editingId: string | null, input: CreateTrackerInput) => {
       if (editingId) {
         await updateTracker(editingId, input);
+        await reloadIfNeeded();
       } else {
         const created = await createTracker(input);
+        // Selecting the new tracker re-triggers the load effect.
+        selectedIdRef.current = created.id;
         setSelectedTrackerId(created.id);
       }
-      await loadAnalytics();
     },
-    [loadAnalytics]
+    [reloadIfNeeded]
   );
 
   const setTrackerArchived = useCallback(
     async (id: string, archived: boolean) => {
       await archiveTracker(id, archived);
-      await loadAnalytics();
+      await reloadIfNeeded();
     },
-    [loadAnalytics]
+    [reloadIfNeeded]
   );
 
   const deleteTracker = useCallback(
     async (id: string) => {
       await softDeleteTracker(id);
-      await loadAnalytics();
+      await reloadIfNeeded();
     },
-    [loadAnalytics]
+    [reloadIfNeeded]
   );
+
+  const fresh =
+    loadedKey !== "" &&
+    loadedKey === `${selectedTracker?.id ?? ""}|${range}|${anchorDate}`;
 
   return {
     trackers,
@@ -227,14 +281,17 @@ export function useHabitAnalytics(
     setSelectedTrackerId,
     range,
     setRange,
-    kpi,
-    dailySeries,
-    weeklyBandSeries,
-    durationSeries,
-    dailyCells,
-    monthlyAdherence,
-    stackData,
+    kpi: fresh ? kpi : null,
+    dailySeries: fresh ? dailySeries : EMPTY_ARRAY,
+    weeklyBandSeries: fresh ? weeklyBandSeries : EMPTY_ARRAY,
+    durationSeries: fresh ? durationSeries : EMPTY_ARRAY,
+    dailyCells: fresh ? dailyCells : EMPTY_ARRAY,
+    countSeries: fresh ? countSeries : EMPTY_ARRAY,
+    booleanTrend: fresh ? booleanTrend : EMPTY_BOOLEAN,
+    weekdayBreakdown: fresh ? weekdayBreakdown : EMPTY_ARRAY,
+    stackData: fresh ? stackData : EMPTY_STACK,
     loading,
+    error,
     saveTracker,
     setTrackerArchived,
     deleteTracker,

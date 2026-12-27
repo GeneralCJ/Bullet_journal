@@ -3,14 +3,14 @@ import type { DailyCellRecord, StackDaySummary } from "../../db/repositories/ana
 import type { Tracker } from "../../db/types";
 import {
   getAnalyticsDateBounds,
-  getAnalyticsMonthKeys,
   getHeatmapCellAppearance,
+  isGoalMetForValue,
   type AnalyticsRange,
 } from "../../shared/analyticsUtils";
 import { parseTrackerConfig } from "../../shared/trackerUtils";
 import {
+  addMonthsToMonthKey,
   getFutureMiniCalendarRows,
-  getHeatmapWindow,
   MONTH_SHORT_NAMES,
   parseMonthKey,
   WEEKDAY_SU_SA,
@@ -38,6 +38,7 @@ interface GridCell {
   isDarkFill: boolean;
   label: string;
   note: string;
+  glyph: string;
 }
 
 export function HabitHeatmapGrid({
@@ -59,15 +60,10 @@ export function HabitHeatmapGrid({
     [range, anchorDate]
   );
 
-  const monthWindow = useMemo(
-    () => getHeatmapWindow(anchorDate.slice(0, 7), range),
-    [anchorDate, range]
-  );
-
-  const rangeStartDate = range === "1M" ? monthWindow.startDate : bounds.startDate;
-  const gridStartDate =
-    range === "1M" ? monthWindow.gridStartDate : bounds.gridStartDate;
-  const heatmapEndDate = monthWindow.endDate;
+  // Active window == KPI window; days after the anchor are never "missed".
+  const rangeStartDate = bounds.startDate;
+  const gridStartDate = bounds.gridStartDate;
+  const heatmapEndDate = bounds.endDate;
 
   const cellMap = useMemo(() => {
     const map = new Map<string, DailyCellRecord>();
@@ -92,6 +88,7 @@ export function HabitHeatmapGrid({
       let isDarkFill = false;
       let label = trackerConfig.habitPolarity === "avoid" ? "No check-in" : "No log";
       let note = "";
+      let glyph = "";
 
       if (tracker.metric_type === "stack") {
         const s = stackMap.get(cursor);
@@ -114,6 +111,10 @@ export function HabitHeatmapGrid({
         bgColor = appearance.bgColor;
         isDarkFill = appearance.isDarkFill;
         label = appearance.label;
+        // Shape cue so red/green is never the only signal.
+        if (trackerConfig.habitPolarity === "avoid" && val !== null) {
+          glyph = isGoalMetForValue(tracker, trackerConfig, val) ? "✓" : "✕";
+        }
       }
 
       items.push({
@@ -124,6 +125,7 @@ export function HabitHeatmapGrid({
         isDarkFill,
         label,
         note,
+        glyph,
       });
 
       if (cursor === heatmapEndDate) break;
@@ -142,6 +144,7 @@ export function HabitHeatmapGrid({
         isDarkFill: false,
         label: "",
         note: "",
+        glyph: "",
       });
     }
 
@@ -157,7 +160,16 @@ export function HabitHeatmapGrid({
   }, [gridCells]);
 
   const monthBlocks = useMemo(() => {
-    const keys = getAnalyticsMonthKeys(anchorDate, range);
+    // Every month touched by [startDate, endDate] (1M may span two months).
+    const keys: string[] = [];
+    const lastKey = bounds.endDate.slice(0, 7);
+    for (
+      let k = bounds.startDate.slice(0, 7);
+      k <= lastKey;
+      k = addMonthsToMonthKey(k, 1)
+    ) {
+      keys.push(k);
+    }
     return keys.map((monthKey) => {
       const { year, monthIndex0 } = parseMonthKey(monthKey);
       return {
@@ -166,7 +178,7 @@ export function HabitHeatmapGrid({
         rows: getFutureMiniCalendarRows(year, monthIndex0),
       };
     });
-  }, [anchorDate, range]);
+  }, [bounds]);
 
   const isSingleMonth = range === "1M";
 
@@ -175,7 +187,7 @@ export function HabitHeatmapGrid({
       <div
         className={
           isSingleMonth
-            ? "mx-auto w-full max-w-lg"
+            ? "mx-auto w-full max-w-lg space-y-3"
             : `grid gap-3 ${
                 range === "6M"
                   ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
@@ -262,7 +274,7 @@ export function HabitHeatmapGrid({
                       <button
                         key={cell.dateKey}
                         type="button"
-                        aria-label={cell.dateKey}
+                        aria-label={`${cell.dateKey}: ${cell.label}`}
                         onMouseEnter={() => setHovered(cell)}
                         onMouseLeave={() => setHovered(null)}
                         onFocus={() => setHovered(cell)}
@@ -275,11 +287,19 @@ export function HabitHeatmapGrid({
                           backgroundColor: cell.bgColor,
                           borderColor: "var(--paper-rule)",
                           color: cell.isDarkFill
-                            ? "#FAF7F2"
+                            ? "var(--ink-on-semantic)"
                             : "var(--ink-primary)",
                         }}
                       >
                         {slot.day}
+                        {isSingleMonth && cell.glyph && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute bottom-0.5 right-1 text-[9px] leading-none"
+                          >
+                            {cell.glyph}
+                          </span>
+                        )}
                         {cell.note.trim() && (
                           <span
                             className={`absolute rounded-full ${

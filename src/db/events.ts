@@ -9,7 +9,7 @@ interface DbChangedPayload {
 
 const DB_CHANGED_EVENT = "db-changed";
 
-function isTauriRuntime(): boolean {
+export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 

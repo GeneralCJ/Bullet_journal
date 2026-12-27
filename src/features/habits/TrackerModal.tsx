@@ -58,10 +58,12 @@ export function TrackerModal({
   const [stackItems, setStackItems] = useState<TrackerStackItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setConfirmingDelete(false);
     if (editingTracker) {
       const cfg = parseTrackerConfig(editingTracker.config_json);
       const polarity = getTrackerPolarity(cfg);
@@ -171,7 +173,7 @@ export function TrackerModal({
         targetValue = mins;
       } else {
         const parsed = Number(targetInput.trim());
-        if (Number.isNaN(parsed)) {
+        if (!Number.isFinite(parsed)) {
           setError("Target value must be a valid number.");
           return;
         }
@@ -193,6 +195,18 @@ export function TrackerModal({
     if (metricType === "stack" && (!cleanStackItems || cleanStackItems.length === 0)) {
       setError("Add at least one stack item with a short key.");
       return;
+    }
+
+    if (cleanStackItems) {
+      const seen = new Set<string>();
+      for (const item of cleanStackItems) {
+        const k = item.key.toLowerCase();
+        if (seen.has(k)) {
+          setError(`Stack item key "${item.key}" is used more than once (keys are case-insensitive).`);
+          return;
+        }
+        seen.add(k);
+      }
     }
 
     setSaving(true);
@@ -338,7 +352,12 @@ export function TrackerModal({
                 type="button"
                 aria-pressed={habitPolarity === "build"}
                 onClick={() => {
-                  if (habitPolarity === "avoid") {
+                  // time/number goals can legitimately be "at most" for build habits (wake-up, weight).
+                  if (
+                    habitPolarity === "avoid" &&
+                    metricType !== "time" &&
+                    metricType !== "number"
+                  ) {
                     setTargetDirection("gte");
                   }
                   setHabitPolarity("build");
@@ -712,6 +731,21 @@ export function TrackerModal({
             <span>Show in Desktop Mini-Widget</span>
           </label>
 
+          {editingTracker && metricType !== editingTracker.metric_type && (
+            <p
+              className="rounded border px-2.5 py-1.5 text-[11px] leading-relaxed"
+              style={{
+                backgroundColor: "var(--paper-surface)",
+                borderColor: "var(--ink-red-soft)",
+                color: "var(--ink-secondary)",
+              }}
+            >
+              Changing the metric type from <strong>{editingTracker.metric_type}</strong>{" "}
+              to <strong>{metricType}</strong>: existing logs keep their raw
+              stored values and may display differently.
+            </p>
+          )}
+
           {error && (
             <p className="text-xs" style={{ color: "var(--ink-red-deep)" }}>
               {error}
@@ -720,21 +754,50 @@ export function TrackerModal({
 
           <div className="flex items-center justify-between pt-2">
             {editingTracker ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  await onDelete(editingTracker.id);
-                  onClose();
-                }}
-                className="flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs"
-                style={{
-                  borderColor: "var(--ink-red-deep)",
-                  color: "var(--ink-red-deep)",
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete
-              </button>
+              confirmingDelete ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await onDelete(editingTracker.id);
+                      onClose();
+                    }}
+                    className="flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs font-medium"
+                    style={{
+                      backgroundColor: "var(--ink-red-deep)",
+                      borderColor: "var(--ink-red-deep)",
+                      color: "var(--ink-on-semantic)",
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Confirm Delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(false)}
+                    className="rounded border px-2.5 py-1.5 text-xs"
+                    style={{
+                      borderColor: "var(--paper-rule)",
+                      color: "var(--ink-secondary)",
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(true)}
+                  className="flex items-center gap-1 rounded border px-2.5 py-1.5 text-xs"
+                  style={{
+                    borderColor: "var(--ink-red-deep)",
+                    color: "var(--ink-red-deep)",
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
+              )
             ) : (
               <span />
             )}

@@ -1,32 +1,25 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
-import {
-  Area,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import type { AnalyticsRange } from "../../shared/analyticsUtils";
 import {
-  formatRolloverAxisTick,
   getAnalyticsDateBounds,
   normalizeRolloverMinutes,
 } from "../../shared/analyticsUtils";
-import { addDaysToDateKey } from "../../shared/dateUtils";
+import { addDaysToDateKey, getTodayDateKey } from "../../shared/dateUtils";
 import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { formatMinutes } from "../../shared/timeParser";
-import { formatDuration, parseTrackerConfig } from "../../shared/trackerUtils";
+import { parseTrackerConfig } from "../../shared/trackerUtils";
 import type { Tracker } from "../../db/types";
 import { TrackerModal } from "../habits/TrackerModal";
+import { BooleanCharts, WeekdayBreakdownChart } from "./BooleanCharts";
 import { HabitHeatmapGrid } from "./HabitHeatmapGrid";
-import { PaperTooltip } from "./PaperTooltip";
+import {
+  CountChart,
+  DurationChart,
+  NumberChart,
+  TimeChart,
+} from "./MetricCharts";
+import { StackCharts } from "./StackCharts";
 import { useHabitAnalytics } from "./useHabitAnalytics";
 
 interface HabitAnalyticsViewProps {
@@ -34,12 +27,6 @@ interface HabitAnalyticsViewProps {
   anchorDate: string;
   showMotif?: boolean;
 }
-
-const AXIS_TICK_STYLE = {
-  fontFamily: "var(--font-mono)",
-  fontSize: 11,
-  fill: "var(--ink-secondary)",
-};
 
 export function HabitAnalyticsView({
   initialTrackerId,
@@ -59,9 +46,12 @@ export function HabitAnalyticsView({
     weeklyBandSeries,
     durationSeries,
     dailyCells,
-    monthlyAdherence,
+    countSeries,
+    booleanTrend,
+    weekdayBreakdown,
     stackData,
     loading,
+    error,
     saveTracker,
     setTrackerArchived,
     deleteTracker,
@@ -83,29 +73,19 @@ export function HabitAnalyticsView({
     [selectedTracker]
   );
 
-  const weeklyBandChartData = useMemo(
-    () =>
-      weeklyBandSeries.map((pt) => ({
-        ...pt,
-        label: pt.weekStart.slice(5),
-        rangeBand: [pt.minVal, pt.maxVal] as [number, number],
-      })),
-    [weeklyBandSeries]
-  );
-
   const stackMatrixDates = useMemo(() => {
     const bounds = getAnalyticsDateBounds("1M", anchorDate);
     const list: string[] = [];
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < bounds.totalDays; i++) {
       list.push(addDaysToDateKey(bounds.startDate, i));
     }
     return list;
   }, [anchorDate]);
 
-  const stackSummaryMap = useMemo(() => {
-    const map = new Map(stackData.dailySummaries.map((d) => [d.logDate, d]));
-    return map;
-  }, [stackData.dailySummaries]);
+  const stackSummaryMap = useMemo(
+    () => new Map(stackData.dailySummaries.map((d) => [d.logDate, d])),
+    [stackData.dailySummaries]
+  );
 
   const targetDisplayValue = useMemo(() => {
     if (!selectedTracker || selectedTracker.target_value === null) return null;
@@ -117,6 +97,42 @@ export function HabitAnalyticsView({
     }
     return selectedTracker.target_value;
   }, [selectedTracker, config.isEveningRollover]);
+
+  const isAvoid = config.habitPolarity === "avoid";
+
+  const kpiCards = kpi
+    ? [
+        {
+          label: isAvoid ? "Clean Rate" : "Adherence",
+          value:
+            kpi.adherencePercent === null ? "—" : `${kpi.adherencePercent}%`,
+          sub: kpi.adherenceDetail,
+        },
+        {
+          label: isAvoid ? "Clean Streak" : "Current Streak",
+          value: `${kpi.currentStreak}d`,
+          sub: "",
+        },
+        {
+          label: isAvoid ? "Best Clean Streak" : "Best Streak",
+          value: `${kpi.bestStreak}d`,
+          sub: "",
+        },
+        { label: kpi.periodStatLabel, value: kpi.periodStatValue, sub: "" },
+        ...(kpi.trendLabel && kpi.trendValue
+          ? [{ label: kpi.trendLabel, value: kpi.trendValue, sub: "" }]
+          : []),
+      ]
+    : [];
+
+  const metricProps = selectedTracker
+    ? {
+        tracker: selectedTracker,
+        config,
+        range,
+        target: targetDisplayValue,
+      }
+    : null;
 
   return (
     <main className="paper-dots min-h-[calc(100vh-57px)] px-5 py-6">
@@ -138,6 +154,13 @@ export function HabitAnalyticsView({
             </h1>
             <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
               Track build habits, quit addictions, and 1M / 6M / 1Y streaks.
+            </p>
+            <p
+              className="mt-1 font-mono text-[11px]"
+              style={{ color: "var(--ink-muted)" }}
+            >
+              As of {anchorDate}
+              {anchorDate !== getTodayDateKey() ? " (Past date)" : ""}
             </p>
           </div>
 
@@ -238,34 +261,28 @@ export function HabitAnalyticsView({
           </div>
         </div>
 
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border px-4 py-2 text-xs"
+            style={{
+              backgroundColor: "var(--paper-surface)",
+              borderColor: "var(--ink-red-deep)",
+              color: "var(--ink-red-deep)",
+            }}
+          >
+            {error}
+          </p>
+        )}
+
         {/* KPI Summary Strip */}
         {selectedTracker && kpi && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              {
-                label:
-                  config.habitPolarity === "avoid" ? "Clean Rate" : "Adherence",
-                value: `${kpi.adherencePercent}%`,
-              },
-              {
-                label:
-                  config.habitPolarity === "avoid"
-                    ? "Clean Streak"
-                    : "Current Streak",
-                value: `${kpi.currentStreak}d`,
-              },
-              {
-                label:
-                  config.habitPolarity === "avoid"
-                    ? "Best Clean Streak"
-                    : "Best Streak",
-                value: `${kpi.bestStreak}d`,
-              },
-              {
-                label: kpi.periodStatLabel,
-                value: kpi.periodStatValue,
-              },
-            ].map((card) => (
+          <div
+            className={`grid grid-cols-2 gap-3 ${
+              kpiCards.length > 4 ? "sm:grid-cols-5" : "sm:grid-cols-4"
+            }`}
+          >
+            {kpiCards.map((card) => (
               <div
                 key={card.label}
                 className="rounded-lg border px-4 py-3"
@@ -286,13 +303,21 @@ export function HabitAnalyticsView({
                 >
                   {card.value}
                 </p>
+                {card.sub && (
+                  <p
+                    className="mt-0.5 font-mono text-[11px]"
+                    style={{ color: "var(--ink-muted)" }}
+                  >
+                    {card.sub}
+                  </p>
+                )}
               </div>
             ))}
           </div>
         )}
 
         {/* Dedicated Chart Surface */}
-        {!selectedTracker ? (
+        {!selectedTracker || !metricProps ? (
           <section
             className="rounded-lg border p-8 text-center"
             style={{
@@ -329,7 +354,7 @@ export function HabitAnalyticsView({
                 >
                   {selectedTracker.name} · {range} View
                 </h2>
-                {config.habitPolarity === "avoid" && (
+                {isAvoid && (
                   <span
                     className="rounded border px-2 py-0.5 font-mono text-[10px] font-medium uppercase"
                     style={{
@@ -361,109 +386,21 @@ export function HabitAnalyticsView({
                   anchorDate={anchorDate}
                   dailyCells={dailyCells}
                 />
-
-                {range === "1Y" && monthlyAdherence.length > 0 && (
-                  <div className="h-56 w-full">
-                    <p
-                      className="mb-2 text-xs font-medium"
-                      style={{ color: "var(--ink-secondary)" }}
-                    >
-                      {config.habitPolarity === "avoid"
-                        ? "Monthly Clean Rate %"
-                        : "Monthly Completion %"}
-                    </p>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={monthlyAdherence}>
-                        <CartesianGrid
-                          stroke="var(--paper-rule)"
-                          strokeDasharray="3 3"
-                          vertical={false}
-                        />
-                        <XAxis dataKey="label" tick={AXIS_TICK_STYLE} />
-                        <YAxis
-                          domain={[0, 100]}
-                          tick={AXIS_TICK_STYLE}
-                          unit="%"
-                        />
-                        <Tooltip
-                          content={(props) => (
-                            <PaperTooltip
-                              active={props.active}
-                              label={props.label}
-                              payload={props.payload}
-                              formatValue={(v) => `${v}%`}
-                            />
-                          )}
-                        />
-                        <Bar
-                          dataKey="adherencePercent"
-                          name={
-                            config.habitPolarity === "avoid"
-                              ? "Clean Rate"
-                              : "Completion"
-                          }
-                          fill="var(--ink-green-deep)"
-                          radius={[3, 3, 0, 0]}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
+                <BooleanCharts
+                  isAvoid={isAvoid}
+                  range={range}
+                  points={booleanTrend.points}
+                  avoidStreak={booleanTrend.avoidStreak}
+                  weekday={weekdayBreakdown}
+                />
               </div>
             )}
 
             {/* 2. COUNT */}
             {selectedTracker.metric_type === "count" && (
               <div className="space-y-6">
-                {range === "1M" ? (
-                  <div className="h-72 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={dailyCells.map((c) => ({
-                          ...c,
-                          label: c.logDate.slice(5),
-                        }))}
-                      >
-                        <CartesianGrid
-                          stroke="var(--paper-rule)"
-                          strokeDasharray="3 3"
-                          vertical={false}
-                        />
-                        <XAxis dataKey="label" tick={AXIS_TICK_STYLE} />
-                        <YAxis tick={AXIS_TICK_STYLE} allowDecimals={false} />
-                        <Tooltip
-                          content={(props) => (
-                            <PaperTooltip
-                              active={props.active}
-                              label={props.label}
-                              payload={props.payload}
-                              formatValue={(v) =>
-                                `${v}${
-                                  selectedTracker.unit
-                                    ? ` ${selectedTracker.unit}`
-                                    : ""
-                                }`
-                              }
-                            />
-                          )}
-                        />
-                        {targetDisplayValue !== null && (
-                          <ReferenceLine
-                            y={targetDisplayValue}
-                            stroke="var(--ink-accent)"
-                            strokeDasharray="4 4"
-                          />
-                        )}
-                        <Bar
-                          dataKey="value"
-                          name={selectedTracker.name}
-                          fill="var(--ink-green-deep)"
-                          radius={[3, 3, 0, 0]}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
+                <CountChart {...metricProps} series={countSeries} />
+                {range !== "1M" && (
                   <HabitHeatmapGrid
                     tracker={selectedTracker}
                     range={range}
@@ -471,283 +408,50 @@ export function HabitAnalyticsView({
                     dailyCells={dailyCells}
                   />
                 )}
+                <WeekdayBreakdownChart
+                  points={weekdayBreakdown}
+                  mode="value"
+                  formatValue={(v) =>
+                    `${v}${selectedTracker.unit ? ` ${selectedTracker.unit}` : ""}`
+                  }
+                />
               </div>
             )}
 
             {/* 3. NUMBER */}
             {selectedTracker.metric_type === "number" && (
-              <div className="h-72 w-full">
-                {range === "1M" ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart
-                      data={dailySeries.map((pt) => ({
-                        ...pt,
-                        label: pt.logDate.slice(5),
-                      }))}
-                    >
-                      <CartesianGrid
-                        stroke="var(--paper-rule)"
-                        strokeDasharray="3 3"
-                      />
-                      <XAxis dataKey="label" tick={AXIS_TICK_STYLE} />
-                      <YAxis
-                        tick={AXIS_TICK_STYLE}
-                        domain={["auto", "auto"]}
-                      />
-                      <Tooltip
-                        content={(props) => (
-                          <PaperTooltip
-                            active={props.active}
-                            label={props.label}
-                            payload={props.payload}
-                            formatValue={(v) =>
-                              `${v.toFixed(1)}${
-                                selectedTracker.unit
-                                  ? ` ${selectedTracker.unit}`
-                                  : ""
-                              }`
-                            }
-                          />
-                        )}
-                      />
-                      {targetDisplayValue !== null && (
-                        <ReferenceLine
-                          y={targetDisplayValue}
-                          stroke="var(--ink-green-deep)"
-                          strokeDasharray="4 4"
-                        />
-                      )}
-                      <Line
-                        type="monotone"
-                        dataKey="value"
-                        name="Daily"
-                        stroke="transparent"
-                        dot={{
-                          r: 3.5,
-                          fill: "var(--ink-muted)",
-                          strokeWidth: 0,
-                        }}
-                        isAnimationActive={false}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="rollingAvg"
-                        name="7d Avg"
-                        stroke="var(--ink-accent)"
-                        strokeWidth={2.2}
-                        dot={false}
-                        connectNulls
-                      />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={weeklyBandChartData}>
-                      <CartesianGrid
-                        stroke="var(--paper-rule)"
-                        strokeDasharray="3 3"
-                      />
-                      <XAxis dataKey="label" tick={AXIS_TICK_STYLE} />
-                      <YAxis
-                        tick={AXIS_TICK_STYLE}
-                        domain={["auto", "auto"]}
-                      />
-                      <Tooltip
-                        content={(props) => (
-                          <PaperTooltip
-                            active={props.active}
-                            label={props.label}
-                            payload={props.payload}
-                            formatValue={(v) =>
-                              `${v.toFixed(1)}${
-                                selectedTracker.unit
-                                  ? ` ${selectedTracker.unit}`
-                                  : ""
-                              }`
-                            }
-                          />
-                        )}
-                      />
-                      {targetDisplayValue !== null && (
-                        <ReferenceLine
-                          y={targetDisplayValue}
-                          stroke="var(--ink-green-deep)"
-                          strokeDasharray="4 4"
-                        />
-                      )}
-                      <Area
-                        type="monotone"
-                        dataKey="rangeBand"
-                        name="Min–Max Range"
-                        stroke="none"
-                        fill="var(--ink-accent)"
-                        fillOpacity={0.14}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="avgVal"
-                        name="Weekly Avg"
-                        stroke="var(--ink-accent)"
-                        strokeWidth={2.2}
-                        dot={{ r: 2.5 }}
-                      />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
+              <NumberChart
+                {...metricProps}
+                daily={dailySeries}
+                weekly={weeklyBandSeries}
+              />
             )}
 
             {/* 4. TIME */}
             {selectedTracker.metric_type === "time" && (
-              <div className="h-72 w-full">
-                {range === "1M" ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart
-                      data={dailySeries.map((pt) => ({
-                        ...pt,
-                        label: pt.logDate.slice(5),
-                      }))}
-                    >
-                      <CartesianGrid
-                        stroke="var(--paper-rule)"
-                        strokeDasharray="3 3"
-                      />
-                      <XAxis dataKey="label" tick={AXIS_TICK_STYLE} />
-                      <YAxis
-                        tick={AXIS_TICK_STYLE}
-                        domain={["auto", "auto"]}
-                        tickFormatter={(v) => formatRolloverAxisTick(Number(v))}
-                      />
-                      <Tooltip
-                        content={(props) => (
-                          <PaperTooltip
-                            active={props.active}
-                            label={props.label}
-                            payload={props.payload}
-                            formatValue={(v) => formatRolloverAxisTick(v)}
-                          />
-                        )}
-                      />
-                      {targetDisplayValue !== null && (
-                        <ReferenceLine
-                          y={targetDisplayValue}
-                          stroke="var(--ink-green-deep)"
-                          strokeDasharray="4 4"
-                        />
-                      )}
-                      <Line
-                        type="monotone"
-                        dataKey="value"
-                        name="Logged Time"
-                        stroke="transparent"
-                        dot={{
-                          r: 4,
-                          fill: "var(--ink-accent)",
-                          strokeWidth: 0,
-                        }}
-                        isAnimationActive={false}
-                      />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={weeklyBandChartData}>
-                      <CartesianGrid
-                        stroke="var(--paper-rule)"
-                        strokeDasharray="3 3"
-                      />
-                      <XAxis dataKey="label" tick={AXIS_TICK_STYLE} />
-                      <YAxis
-                        tick={AXIS_TICK_STYLE}
-                        domain={["auto", "auto"]}
-                        tickFormatter={(v) => formatRolloverAxisTick(Number(v))}
-                      />
-                      <Tooltip
-                        content={(props) => (
-                          <PaperTooltip
-                            active={props.active}
-                            label={props.label}
-                            payload={props.payload}
-                            formatValue={(v) => formatRolloverAxisTick(v)}
-                          />
-                        )}
-                      />
-                      {targetDisplayValue !== null && (
-                        <ReferenceLine
-                          y={targetDisplayValue}
-                          stroke="var(--ink-green-deep)"
-                          strokeDasharray="4 4"
-                        />
-                      )}
-                      <Area
-                        type="monotone"
-                        dataKey="rangeBand"
-                        name="Variance"
-                        stroke="none"
-                        fill="var(--ink-accent)"
-                        fillOpacity={0.14}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="avgVal"
-                        name="Weekly Avg"
-                        stroke="var(--ink-accent)"
-                        strokeWidth={2.2}
-                        dot={{ r: 2.5 }}
-                      />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
+              <TimeChart
+                {...metricProps}
+                daily={dailySeries}
+                weekly={weeklyBandSeries}
+              />
             )}
 
             {/* 5. DURATION */}
             {selectedTracker.metric_type === "duration" && (
-              <div className="h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={durationSeries}>
-                    <CartesianGrid
-                      stroke="var(--paper-rule)"
-                      strokeDasharray="3 3"
-                      vertical={false}
-                    />
-                    <XAxis dataKey="label" tick={AXIS_TICK_STYLE} />
-                    <YAxis
-                      tick={AXIS_TICK_STYLE}
-                      tickFormatter={(v) => formatDuration(Number(v))}
-                    />
-                    <Tooltip
-                      content={(props) => (
-                        <PaperTooltip
-                          active={props.active}
-                          label={props.label}
-                          payload={props.payload}
-                          formatValue={(v) => formatDuration(v)}
-                        />
-                      )}
-                    />
-                    {range === "1M" && targetDisplayValue !== null && (
-                      <ReferenceLine
-                        y={targetDisplayValue}
-                        stroke="var(--ink-green-deep)"
-                        strokeDasharray="4 4"
-                      />
-                    )}
-                    <Bar
-                      dataKey="totalMinutes"
-                      name="Total Duration"
-                      fill="var(--ink-accent)"
-                      radius={[3, 3, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="space-y-6">
+                <DurationChart {...metricProps} series={durationSeries} />
+                <WeekdayBreakdownChart
+                  points={weekdayBreakdown}
+                  mode="value"
+                  formatValue={(v) => `${Math.round(v)}m`}
+                />
               </div>
             )}
 
             {/* 6. STACK */}
             {selectedTracker.metric_type === "stack" && (
               <div className="space-y-6">
-                {range === "1M" ? (
+                {range === "1M" && (
                   <div className="space-y-3">
                     <div className="overflow-x-auto">
                       <table className="w-full border-collapse text-xs">
@@ -827,7 +531,7 @@ export function HabitAnalyticsView({
                                         ? "var(--ink-green-deep)"
                                         : "transparent",
                                       color: logged
-                                        ? "#FAF7F2"
+                                        ? "var(--ink-on-semantic)"
                                         : "var(--ink-muted)",
                                     }}
                                   >
@@ -873,95 +577,27 @@ export function HabitAnalyticsView({
                       )}
                     </div>
                   </div>
-                ) : (
-                  <div className="space-y-6">
-                    {/* Per-Item Adherence % Horizontal Bars */}
-                    <div className="h-56 w-full">
-                      <p
-                        className="mb-2 text-xs font-medium"
-                        style={{ color: "var(--ink-secondary)" }}
-                      >
-                        Per-Item Adherence %
-                        {range === "1Y" ? " & Avg Time Taken" : ""}
-                      </p>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                          data={stackData.itemAdherence}
-                          layout="vertical"
-                          margin={{ left: 20, right: 20 }}
-                        >
-                          <CartesianGrid
-                            stroke="var(--paper-rule)"
-                            strokeDasharray="3 3"
-                            horizontal={false}
-                          />
-                          <XAxis
-                            type="number"
-                            domain={[0, 100]}
-                            unit="%"
-                            tick={AXIS_TICK_STYLE}
-                          />
-                          <YAxis
-                            type="category"
-                            dataKey="itemKey"
-                            tick={AXIS_TICK_STYLE}
-                            width={80}
-                          />
-                          <Tooltip
-                            content={(props) => (
-                              <PaperTooltip
-                                active={props.active}
-                                label={props.label}
-                                payload={props.payload}
-                                formatValue={(v) => `${v}%`}
-                              />
-                            )}
-                          />
-                          <Bar
-                            dataKey="adherencePercent"
-                            name="Adherence"
-                            fill="var(--ink-green-deep)"
-                            radius={[0, 3, 3, 0]}
-                          />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
+                )}
 
-                    {range === "1Y" && stackData.itemAdherence.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {stackData.itemAdherence.map((item) => (
-                          <span
-                            key={item.itemKey}
-                            className="rounded border px-2.5 py-1 font-mono text-xs"
-                            style={{
-                              backgroundColor: "var(--paper-surface)",
-                              borderColor: "var(--paper-rule)",
-                              color: "var(--ink-secondary)",
-                            }}
-                          >
-                            {item.itemKey}:{" "}
-                            {item.avgLoggedAt !== null
-                              ? `avg ${formatMinutes(item.avgLoggedAt)}`
-                              : "no time logs"}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                <StackCharts
+                  range={range}
+                  anchorDate={anchorDate}
+                  data={stackData}
+                />
 
-                    <HabitHeatmapGrid
-                      tracker={selectedTracker}
-                      range={range}
-                      anchorDate={anchorDate}
-                      dailyCells={[]}
-                      stackSummaries={stackData.dailySummaries}
-                    />
-                  </div>
+                {range !== "1M" && (
+                  <HabitHeatmapGrid
+                    tracker={selectedTracker}
+                    range={range}
+                    anchorDate={anchorDate}
+                    dailyCells={[]}
+                    stackSummaries={stackData.dailySummaries}
+                  />
                 )}
               </div>
             )}
           </section>
         )}
-
       </div>
 
       <TrackerModal

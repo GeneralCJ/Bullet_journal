@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useDbSubscription } from "../../db/events";
+import { isTauriRuntime, useDbSubscription } from "../../db/events";
+import {
+  getTrackerCurrentStreak,
+  getTrackerSparklines,
+  type SparklinePoint,
+} from "../../db/repositories/analyticsRepo";
 import {
   addStackEvent,
   archiveTracker,
@@ -7,7 +12,7 @@ import {
   getRollingAverage,
   getStackEventsForDate,
   getTrackerLogsForDate,
-  getTrackerLogsForRange,
+  incrementTrackerLog,
   listTrackers,
   softDeleteStackEvent,
   softDeleteTracker,
@@ -21,36 +26,11 @@ import type {
   TrackerLog,
   TrackerStackEvent,
 } from "../../db/types";
-import { addDaysToDateKey } from "../../shared/dateUtils";
-import {
-  computeStreaksFromActiveDates,
-  isGoalMetForValue,
-} from "../../shared/analyticsUtils";
 import {
   getCurrentMinutesFromMidnight,
   parseHHMMToMinutes,
   parseTrackerConfig,
 } from "../../shared/trackerUtils";
-
-function computeTrackerStreak(
-  tracker: Tracker,
-  logs: TrackerLog[],
-  anchorDate: string
-): number {
-  const cfg = parseTrackerConfig(tracker.config_json);
-  const metDates: string[] = [];
-  const failedDates: string[] = [];
-  for (const l of logs) {
-    if (l.value === null) continue;
-    if (isGoalMetForValue(tracker, cfg, l.value)) {
-      metDates.push(l.log_date);
-    } else {
-      failedDates.push(l.log_date);
-    }
-  }
-  return computeStreaksFromActiveDates(metDates, anchorDate, failedDates)
-    .currentStreak;
-}
 
 export function useHabits(logDate: string) {
   const [trackers, setTrackers] = useState<Tracker[]>([]);
@@ -60,13 +40,18 @@ export function useHabits(logDate: string) {
     Record<string, number | null>
   >({});
   const [streaks, setStreaks] = useState<Record<string, number>>({});
+  const [sparklines, setSparklines] = useState<
+    Record<string, SparklinePoint[]>
+  >({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const activeDateRef = useRef(logDate);
   activeDateRef.current = logDate;
+  const requestSeqRef = useRef(0);
 
   const loadHabits = useCallback(async (targetDate: string) => {
+    const seq = ++requestSeqRef.current;
     try {
       setError(null);
       const [loadedTrackers, loadedLogs, loadedEvents] = await Promise.all([
@@ -75,7 +60,7 @@ export function useHabits(logDate: string) {
         getStackEventsForDate(targetDate),
       ]);
 
-      if (activeDateRef.current !== targetDate) return;
+      if (seq !== requestSeqRef.current) return;
 
       setTrackers(loadedTrackers);
       setLogs(loadedLogs);
@@ -91,38 +76,42 @@ export function useHabits(logDate: string) {
           ] as const)
       );
 
-      const streakStart = addDaysToDateKey(targetDate, -60);
+      // One batched read for every card's sparkline (no per-tracker queries).
+      const sparkRes = await getTrackerSparklines(active, targetDate);
+
       const streakEntries = await Promise.all(
         active
           .filter((t) => {
             const cfg = parseTrackerConfig(t.config_json);
             return t.metric_type === "boolean" || cfg.habitPolarity === "avoid";
           })
-          .map(async (t) => {
-            const rangeLogs = await getTrackerLogsForRange(
-              t.id,
-              streakStart,
-              targetDate
-            );
-            return [t.id, computeTrackerStreak(t, rangeLogs, targetDate)] as const;
-          })
+          .map(
+            async (t) =>
+              [t.id, await getTrackerCurrentStreak(t, targetDate)] as const
+          )
       );
 
-      if (activeDateRef.current !== targetDate) return;
+      if (seq !== requestSeqRef.current) return;
 
       setRollingAverages(Object.fromEntries(avgEntries));
       setStreaks(Object.fromEntries(streakEntries));
+      setSparklines(sparkRes);
     } catch (err) {
       console.error("Failed to load habits:", err);
-      if (activeDateRef.current === targetDate) {
+      if (seq === requestSeqRef.current) {
         setError("Could not load habits from SQLite.");
       }
     } finally {
-      if (activeDateRef.current === targetDate) {
+      if (seq === requestSeqRef.current) {
         setLoading(false);
       }
     }
   }, []);
+
+  // Tauri's db-changed event also reaches this window, so only reload manually in the browser.
+  const reloadIfNeeded = useCallback(async () => {
+    if (!isTauriRuntime()) await loadHabits(activeDateRef.current);
+  }, [loadHabits]);
 
   useEffect(() => {
     setLoading(true);
@@ -168,50 +157,63 @@ export function useHabits(logDate: string) {
       } else {
         await createTracker(input);
       }
-      await loadHabits(activeDateRef.current);
+      await reloadIfNeeded();
     },
-    [loadHabits]
+    [reloadIfNeeded]
   );
 
   const setTrackerArchived = useCallback(
     async (id: string, archived: boolean) => {
       await archiveTracker(id, archived);
-      await loadHabits(activeDateRef.current);
+      await reloadIfNeeded();
     },
-    [loadHabits]
+    [reloadIfNeeded]
   );
 
   const deleteTracker = useCallback(
     async (id: string) => {
       await softDeleteTracker(id);
-      await loadHabits(activeDateRef.current);
+      await reloadIfNeeded();
     },
-    [loadHabits]
+    [reloadIfNeeded]
   );
 
   const logValue = useCallback(
     async (trackerId: string, value: number | null) => {
       await upsertTrackerLog(trackerId, activeDateRef.current, { value });
-      await loadHabits(activeDateRef.current);
+      await reloadIfNeeded();
     },
-    [loadHabits]
+    [reloadIfNeeded]
+  );
+
+  const incrementValue = useCallback(
+    async (trackerId: string, delta: number, minValue: number | null = 0) => {
+      await incrementTrackerLog(
+        trackerId,
+        activeDateRef.current,
+        delta,
+        minValue
+      );
+      await reloadIfNeeded();
+    },
+    [reloadIfNeeded]
   );
 
   const logNote = useCallback(
     async (trackerId: string, note: string) => {
       await upsertTrackerLog(trackerId, activeDateRef.current, { note });
-      await loadHabits(activeDateRef.current);
+      await reloadIfNeeded();
     },
-    [loadHabits]
+    [reloadIfNeeded]
   );
 
   const logStackChip = useCallback(
     async (trackerId: string, itemKey: string) => {
       const mins = getCurrentMinutesFromMidnight();
       await addStackEvent(trackerId, activeDateRef.current, itemKey, mins);
-      await loadHabits(activeDateRef.current);
+      await reloadIfNeeded();
     },
-    [loadHabits]
+    [reloadIfNeeded]
   );
 
   const editStackEventTime = useCallback(
@@ -219,18 +221,18 @@ export function useHabits(logDate: string) {
       const mins = parseHHMMToMinutes(hhmm);
       if (mins === null) return false;
       await updateStackEventTime(eventId, mins);
-      await loadHabits(activeDateRef.current);
+      await reloadIfNeeded();
       return true;
     },
-    [loadHabits]
+    [reloadIfNeeded]
   );
 
   const removeStackEvent = useCallback(
     async (eventId: string) => {
       await softDeleteStackEvent(eventId);
-      await loadHabits(activeDateRef.current);
+      await reloadIfNeeded();
     },
-    [loadHabits]
+    [reloadIfNeeded]
   );
 
   return {
@@ -241,12 +243,14 @@ export function useHabits(logDate: string) {
     stackEventsByTrackerId,
     rollingAverages,
     streaks,
+    sparklines,
     loading,
     error,
     saveTracker,
     setTrackerArchived,
     deleteTracker,
     logValue,
+    incrementValue,
     logNote,
     logStackChip,
     editStackEventTime,

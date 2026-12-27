@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { AutoGrowTextarea } from "../../shared/AutoGrowTextarea";
 import { useDbSubscription } from "../../db/events";
@@ -61,18 +61,35 @@ export function TrackerSheetModal({
   const [noteDraft, setNoteDraft] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const wasOpenRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const trackersRef = useRef(trackers);
+  trackersRef.current = trackers;
+
+  // Reset view state only when the modal opens, not when the trackers array identity changes.
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
+    const list = trackersRef.current;
     setEndMonthKey(anchorDate.slice(0, 7));
-    if (initialTrackerId && trackers.some((t) => t.id === initialTrackerId)) {
+    if (initialTrackerId && list.some((t) => t.id === initialTrackerId)) {
       setSelectedTrackerId(initialTrackerId);
-    } else if (trackers.length > 0) {
+    } else if (list.length > 0) {
       setSelectedTrackerId((prev) =>
-        trackers.some((t) => t.id === prev) ? prev : trackers[0].id
+        list.some((t) => t.id === prev) ? prev : list[0].id
       );
     }
     setInspectDateKey(null);
-  }, [open, initialTrackerId, trackers, anchorDate]);
+  }, [open, initialTrackerId, anchorDate]);
+
+  // If the selected tracker disappears (archived/deleted), fall back to the first one.
+  useEffect(() => {
+    if (!open || trackers.length === 0) return;
+    setSelectedTrackerId((prev) =>
+      trackers.some((t) => t.id === prev) ? prev : trackers[0].id
+    );
+  }, [open, trackers]);
 
   useEffect(() => {
     if (!open) return;
@@ -125,6 +142,7 @@ export function TrackerSheetModal({
       getDaysInMonthCount(lastCol.year, lastCol.monthIndex0)
     );
 
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const [loadedLogs, loadedEvents] = await Promise.all([
@@ -133,12 +151,13 @@ export function TrackerSheetModal({
           ? getStackEventsForRange(selectedTracker.id, startDate, endDate)
           : Promise.resolve([]),
       ]);
+      if (seq !== requestSeqRef.current) return;
       setLogs(loadedLogs);
       setStackEvents(loadedEvents);
     } catch (err) {
       console.error("Failed to load multi-month tracker sheet:", err);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [open, selectedTracker, monthColumns]);
 
@@ -247,6 +266,14 @@ export function TrackerSheetModal({
             >
               Tracker Sheet
             </h2>
+            {loading && (logs.length > 0 || stackEvents.length > 0) && (
+              <span
+                className="font-mono text-[11px]"
+                style={{ color: "var(--ink-muted)" }}
+              >
+                Updating…
+              </span>
+            )}
 
             <select
               aria-label="Select tracker"
@@ -370,7 +397,7 @@ export function TrackerSheetModal({
 
         {/* 1-31 Paper Table */}
         <div className="flex-1 overflow-auto">
-          {loading ? (
+          {loading && logs.length === 0 && stackEvents.length === 0 ? (
             <p className="py-6 text-xs" style={{ color: "var(--ink-muted)" }}>
               Loading tracker sheet…
             </p>
