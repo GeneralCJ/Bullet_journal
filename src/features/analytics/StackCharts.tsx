@@ -25,9 +25,15 @@ import { formatMinutes } from "../../shared/timeParser";
 import {
   AXIS_TICK_STYLE,
   ChartCard,
+  DATE_XAXIS_PROPS,
+  DEFAULT_CHART_MARGIN,
+  DateAxisTick,
   NoDataNote,
   RULED_GRID_PROPS,
+  formatTooltipDateLabel,
   paperTooltip,
+  pickDateTicks,
+  type LegendItem,
 } from "./ChartShared";
 import { PaperTooltip } from "./PaperTooltip";
 
@@ -55,8 +61,14 @@ export function StackCharts({ range, anchorDate, data }: StackChartsProps) {
   );
 
   const completion = data.dailyCompletionSeries;
-  const hasCompletion = completion.some(
-    (p) => p.ratioPercent !== null || p.rolling7dPercent !== null
+  const hasCompletion = completion.some((p) => p.ratioPercent !== null);
+  const completionTicks = useMemo(
+    () =>
+      pickDateTicks(
+        completion.map((p) => p.logDate),
+        range
+      ),
+    [completion, range]
   );
 
   const daily = data.itemAdherence.filter((i) => i.cadence === "daily");
@@ -72,35 +84,51 @@ export function StackCharts({ range, anchorDate, data }: StackChartsProps) {
     return buildTimeAxisTicks(Math.min(...times), Math.max(...times));
   }, [data.timeScatterEvents]);
 
+  const scatterDateKeys = useMemo(() => {
+    const allKeys: string[] = [];
+    for (let i = 0; i < bounds.totalDays; i++) {
+      allKeys.push(addDaysToDateKey(bounds.startDate, i));
+    }
+    return pickDateTicks(allKeys, range);
+  }, [bounds, range]);
+
+  const scatterDayTicks = useMemo(() => {
+    const msPerDay = 86400000;
+    const baseMs = Date.parse(`${bounds.startDate}T12:00:00Z`);
+    return scatterDateKeys.map((dk) =>
+      Math.round((Date.parse(`${dk}T12:00:00Z`) - baseMs) / msPerDay)
+    );
+  }, [bounds.startDate, scatterDateKeys]);
+
+  const completionLegend: LegendItem[] = [
+    { kind: "line", color: "var(--ink-accent)", label: "Daily completion %" },
+  ];
+
   return (
     <div className="space-y-6">
       {hasCompletion ? (
         <ChartCard
           title="Daily completion %"
-          subtitle="Share of daily items logged each day; bold line is the 7-day rolling average."
+          subtitle="Share of daily stack items logged each day."
+          legend={completionLegend}
         >
-          <LineChart data={completion}>
+          <LineChart data={completion} margin={DEFAULT_CHART_MARGIN}>
             <CartesianGrid {...RULED_GRID_PROPS} />
-            <XAxis dataKey="label" tick={AXIS_TICK_STYLE} interval="preserveStartEnd" />
+            <XAxis
+              dataKey="logDate"
+              ticks={completionTicks}
+              {...DATE_XAXIS_PROPS}
+              tick={<DateAxisTick ticks={completionTicks} />}
+            />
             <YAxis domain={[0, 100]} tick={AXIS_TICK_STYLE} unit="%" />
             <Tooltip content={paperTooltip(pct)} />
             <Line
               type="monotone"
               dataKey="ratioPercent"
               name="Daily"
-              stroke="var(--ink-muted)"
-              strokeWidth={1}
-              dot={range === "1M" ? { r: 2.5, fill: "var(--ink-muted)" } : false}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-            <Line
-              type="monotone"
-              dataKey="rolling7dPercent"
-              name="7d rolling"
               stroke="var(--ink-accent)"
-              strokeWidth={2.2}
-              dot={false}
+              strokeWidth={2}
+              dot={range === "1M" ? { r: 2.5, fill: "var(--ink-accent)", strokeWidth: 0 } : false}
               connectNulls={false}
               isAnimationActive={false}
             />
@@ -114,6 +142,7 @@ export function StackCharts({ range, anchorDate, data }: StackChartsProps) {
         <ChartCard
           title="Daily items · adherence %"
           subtitle="Days logged ÷ tracked days."
+          legend={[{ kind: "bar", color: "var(--ink-green-deep)", label: "Adherence %" }]}
           heightClass={daily.length > 5 ? "h-72" : "h-56"}
         >
           <BarChart
@@ -122,7 +151,7 @@ export function StackCharts({ range, anchorDate, data }: StackChartsProps) {
               meta: `${i.daysLogged} days logged`,
             }))}
             layout="vertical"
-            margin={{ left: 20, right: 20 }}
+            margin={{ left: 20, right: 20, top: 8, bottom: 4 }}
           >
             <CartesianGrid
               stroke="var(--paper-rule)"
@@ -181,27 +210,27 @@ export function StackCharts({ range, anchorDate, data }: StackChartsProps) {
       {data.timeScatterEvents.length > 0 && (
         <ChartCard
           title="Time of day"
-          subtitle="Each dot is one tap; colours are items."
+          subtitle="Each dot is one logged tap."
           heightClass="h-64"
-          actions={
-            <div className="flex flex-wrap gap-2 font-mono text-[10px]">
-              {itemKeys.map((k, i) => (
-                <span key={k} style={{ color: SERIES_COLORS[i % SERIES_COLORS.length] }}>
-                  ● {k}
-                </span>
-              ))}
-            </div>
-          }
+          legend={itemKeys.map((k, i) => ({
+            kind: "dot",
+            color: SERIES_COLORS[i % SERIES_COLORS.length],
+            label: k,
+          }))}
         >
-          <ScatterChart margin={{ left: 8, right: 16, top: 8 }}>
+          <ScatterChart margin={DEFAULT_CHART_MARGIN}>
             <CartesianGrid {...RULED_GRID_PROPS} />
             <XAxis
               type="number"
               dataKey="dayIndex"
               domain={[0, Math.max(1, bounds.totalDays - 1)]}
-              tick={AXIS_TICK_STYLE}
-              tickFormatter={(v) =>
-                addDaysToDateKey(bounds.startDate, Number(v)).slice(5)
+              ticks={scatterDayTicks}
+              {...DATE_XAXIS_PROPS}
+              tick={
+                <DateAxisTick
+                  ticks={scatterDateKeys}
+                  formatKey={(v) => addDaysToDateKey(bounds.startDate, Number(v))}
+                />
               }
             />
             <YAxis
@@ -221,7 +250,7 @@ export function StackCharts({ range, anchorDate, data }: StackChartsProps) {
                 return (
                   <PaperTooltip
                     active
-                    label={ev.dateKey}
+                    label={formatTooltipDateLabel(ev.dateKey)}
                     payload={[
                       {
                         name: ev.itemKey,

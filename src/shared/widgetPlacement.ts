@@ -45,6 +45,62 @@ const MIN_WIDGET_WIDTH_LOGICAL = 300;
 const DEFAULT_CORNER_HEIGHT_LOGICAL = 540;
 const MIN_WIDGET_HEIGHT_LOGICAL = 380;
 
+export const COMPACT_FOCUS_WIDTH_LOGICAL = 260;
+export const COMPACT_FOCUS_HEIGHT_LOGICAL = 74;
+
+/** Slim strip shown only while a focus session is active (and not manually expanded). */
+export function shouldAutoCompactWidget(
+  phase: "focus" | "break",
+  status: "idle" | "running" | "paused",
+  manuallyExpanded: boolean
+): boolean {
+  return phase === "focus" && status !== "idle" && !manuallyExpanded;
+}
+
+export function computeCompactFocusPlacement(
+  dock: WidgetDockPosition,
+  workArea: WorkAreaRect,
+  customPos?: CustomWidgetPos | null
+): ComputedWidgetPlacement {
+  const scale = workArea.scaleFactor > 0 ? workArea.scaleFactor : 1;
+  const areaX = Math.round(workArea.x);
+  const areaY = Math.round(workArea.y);
+  const areaW = Math.round(workArea.width);
+  const areaH = Math.round(workArea.height);
+  const width = Math.min(areaW, Math.round(COMPACT_FOCUS_WIDTH_LOGICAL * scale));
+  const height = Math.min(areaH, Math.round(COMPACT_FOCUS_HEIGHT_LOGICAL * scale));
+  const margin = Math.round(WIDGET_MARGIN_LOGICAL * scale);
+
+  const left = areaX + margin;
+  const right = areaX + areaW - width - margin;
+  const top = areaY + margin;
+  const bottom = areaY + areaH - height - margin;
+
+  switch (dock) {
+    case "left":
+    case "top-left":
+      return { x: left, y: top, width, height };
+    case "right":
+    case "top-right":
+      return { x: right, y: top, width, height };
+    case "bottom-left":
+      return { x: left, y: bottom, width, height };
+    case "bottom-right":
+      return { x: right, y: bottom, width, height };
+    case "custom": {
+      if (!customPos) return computeCompactFocusPlacement("left", workArea, null);
+      const maxX = areaX + Math.max(0, areaW - width);
+      const maxY = areaY + Math.max(0, areaH - height);
+      return {
+        x: Math.min(maxX, Math.max(areaX, Math.round(customPos.x))),
+        y: Math.min(maxY, Math.max(areaY, Math.round(customPos.y))),
+        width,
+        height,
+      };
+    }
+  }
+}
+
 export function normalizeDockPosition(
   raw: string | null | undefined
 ): WidgetDockPosition {

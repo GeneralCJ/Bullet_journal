@@ -100,12 +100,16 @@ export async function getPomodoroStatsInRange(
       log_date: string;
       focus_seconds: number | null;
       completed_rounds: number | null;
+      session_count: number | null;
+      partial_sessions: number | null;
     }>
   >(
     `SELECT
        log_date,
        COALESCE(SUM(actual_seconds), 0) AS focus_seconds,
-       COALESCE(SUM(CASE WHEN completed_full_round = 1 THEN 1 ELSE 0 END), 0) AS completed_rounds
+       COALESCE(SUM(CASE WHEN completed_full_round = 1 THEN 1 ELSE 0 END), 0) AS completed_rounds,
+       COUNT(*) AS session_count,
+       COALESCE(SUM(CASE WHEN completed_full_round = 0 THEN 1 ELSE 0 END), 0) AS partial_sessions
      FROM pomodoro_sessions
      WHERE mode = 'focus'
        AND log_date >= $1
@@ -120,6 +124,8 @@ export async function getPomodoroStatsInRange(
     logDate: r.log_date,
     focusSeconds: Number(r.focus_seconds ?? 0),
     completedRounds: Number(r.completed_rounds ?? 0),
+    sessionCount: Number(r.session_count ?? 0),
+    partialSessions: Number(r.partial_sessions ?? 0),
   }));
 }
 

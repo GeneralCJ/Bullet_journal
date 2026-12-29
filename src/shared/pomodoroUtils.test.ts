@@ -55,6 +55,21 @@ describe("pomodoroUtils", () => {
     expect(computeRemainingSeconds(runningState, 1_200_000)).toBe(0);
   });
 
+  it("clamps active remaining seconds to plannedSeconds", () => {
+    const running = makeState({
+      status: "running",
+      plannedSeconds: 1500,
+      targetEndEpochMs: 1_000_000 + 5_000_000,
+    });
+    expect(computeRemainingSeconds(running, 1_000_000)).toBe(1500);
+    const paused = makeState({
+      status: "paused",
+      plannedSeconds: 1500,
+      pausedRemainingSec: 9000,
+    });
+    expect(computeRemainingSeconds(paused, 1_000_000)).toBe(1500);
+  });
+
   it("computes elapsed focus seconds accurately for Finish Early logging", () => {
     const running = makeState({
       status: "running",

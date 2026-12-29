@@ -27,7 +27,39 @@ export type DbChangeDomain =
   | "habits"
   | "settings"
   | "pomodoro"
+  | "reminders"
   | "all";
+
+export type ReminderRuleType =
+  | "monthly_day"
+  | "monthly_last_day"
+  | "monthly_anytime"
+  | "weekly_dow";
+
+export type ReminderLogStatus = "done" | "skipped";
+
+export interface RecurringReminder {
+  id: string;
+  title: string;
+  rule_type: ReminderRuleType;
+  day_of_month: number | null;
+  day_of_week: number | null;
+  starts_on: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface RecurringReminderLog {
+  id: string;
+  reminder_id: string;
+  period_key: string;
+  status: ReminderLogStatus;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
 
 export interface Collection {
   id: string;
@@ -230,4 +262,6 @@ export interface PomodoroDailyRollup {
   logDate: string;
   focusSeconds: number;
   completedRounds: number;
+  sessionCount?: number;
+  partialSessions?: number;
 }

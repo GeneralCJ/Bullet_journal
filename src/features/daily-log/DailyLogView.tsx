@@ -6,6 +6,8 @@ import {
   isTodayDateKey,
 } from "../../shared/dateUtils";
 import { TodayHabitsPane } from "../habits/TodayHabitsPane";
+import { DueSoonStrip } from "../reminders/DueSoonStrip";
+import { useDueSoon } from "../reminders/useDueSoon";
 import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { DayQualityPill } from "./DayQualityPill";
 import { EntryRow } from "./EntryRow";
@@ -88,6 +90,7 @@ export function DailyLogView({
   const dayHeading = formatDayHeader(selectedDate);
   const yearLabel = formatYearSubtitle(selectedDate);
   const isToday = isTodayDateKey(selectedDate);
+  const dueSoon = useDueSoon(selectedDate, isToday);
 
   return (
     <main className="mx-auto max-w-7xl px-5 py-6">
@@ -209,6 +212,16 @@ export function DailyLogView({
               onCarryForward={carryForwardTask}
               onDrop={dropUnfinishedTask}
               onCarryAllYesterday={carryAllYesterdayTasks}
+            />
+
+            <DueSoonStrip
+              deadlines={dueSoon.deadlines}
+              reminders={dueSoon.reminders}
+              todayKey={selectedDate}
+              variant="daily"
+              onCompleteDeadline={dueSoon.completeDeadline}
+              onToggleReminder={dueSoon.toggleReminder}
+              onSkipReminder={dueSoon.skipReminder}
             />
 
             <RapidEntryInput

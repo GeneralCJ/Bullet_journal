@@ -37,6 +37,7 @@ import {
   type WidgetDockPosition,
 } from "../../shared/widgetPlacement";
 import {
+  applyWidgetCompactPlacement,
   applyWidgetDockPosition,
   closeWidgetWindow,
   consumeAutostartWidgetLaunch,
@@ -81,6 +82,8 @@ export function useWidget() {
   const suppressMoveSaveUntilRef = useRef(0);
   const moveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pinLoadSeqRef = useRef(0);
+  const isCompactRef = useRef(false);
+  const [dockReady, setDockReady] = useState(false);
 
   const loadPinState = useCallback(async () => {
     const seq = ++pinLoadSeqRef.current;
@@ -165,7 +168,10 @@ export function useWidget() {
           moveTimerRef.current = null;
         }
         suppressMoveSaveUntilRef.current = Date.now() + 1000;
-        await applyWidgetDockPosition(win, dock, customPos);
+        // Never undo a compact strip that was applied before init finished.
+        if (!isCompactRef.current) {
+          await applyWidgetDockPosition(win, dock, customPos);
+        }
         if (launchedAtStartup) {
           await win.setAlwaysOnTop(true);
           setAlwaysOnTop(true);
@@ -174,6 +180,7 @@ export function useWidget() {
       } catch (err) {
         console.error("Failed to initialize widget placement:", err);
       } finally {
+        if (active) setDockReady(true);
         if (launchedAtStartup && active) {
           await win.unminimize().catch(() => {});
           await win.show().catch(() => {});
@@ -217,10 +224,13 @@ export function useWidget() {
         const win = getCurrentWindow();
         const stopMove = await win.onMoved(({ payload }) => {
           if (Date.now() < suppressMoveSaveUntilRef.current) return;
+          // Dragging the slim focus strip must never overwrite the saved normal position.
+          if (isCompactRef.current) return;
           if (moveTimerRef.current) clearTimeout(moveTimerRef.current);
           moveTimerRef.current = setTimeout(async () => {
             moveTimerRef.current = null;
             if (Date.now() < suppressMoveSaveUntilRef.current) return;
+            if (isCompactRef.current) return;
             try {
               const [minimized, visible, outerSize] = await Promise.all([
                 win.isMinimized(),
@@ -460,6 +470,33 @@ export function useWidget() {
     }
   }, []);
 
+  const applyCompactMode = useCallback(async (compact: boolean) => {
+    isCompactRef.current = compact;
+    if (moveTimerRef.current) {
+      clearTimeout(moveTimerRef.current);
+      moveTimerRef.current = null;
+    }
+    suppressMoveSaveUntilRef.current = Date.now() + 1200;
+    try {
+      const [dockRaw, customRaw] = await Promise.all([
+        getSetting(WIDGET_DOCK_KEY),
+        getSetting(WIDGET_CUSTOM_POS_KEY),
+      ]);
+      const dock = normalizeDockPosition(dockRaw);
+      const customPos = dock === "custom" ? parseSavedCustomPos(customRaw) : null;
+      const win = getCurrentWindow();
+      if (compact) {
+        await applyWidgetCompactPlacement(win, dock, customPos);
+      } else {
+        await applyWidgetDockPosition(win, dock, customPos);
+      }
+      // Extend suppression past the async resize/move events.
+      suppressMoveSaveUntilRef.current = Date.now() + 1200;
+    } catch (err) {
+      console.error("Failed to apply widget compact mode:", err);
+    }
+  }, []);
+
   const handleWndChange = useCallback((nextNote: string) => {
     setWndDraft(nextNote);
     wndDirtyRef.current = true;
@@ -507,6 +544,8 @@ export function useWidget() {
     alwaysOnTop,
     dockPosition,
     loading,
+    dockReady,
+    applyCompactMode,
     quickAddEntry,
     toggleEntryStatus,
     logHabitValue,

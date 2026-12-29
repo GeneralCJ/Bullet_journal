@@ -90,6 +90,31 @@ export async function getEntriesForDateRange(
   );
 }
 
+export async function getOpenDeadlineEntriesInRange(
+  startDate: string,
+  endDate: string
+): Promise<Entry[]> {
+  const db = await getDb();
+  return db.select<Entry[]>(
+    `SELECT ${ENTRY_SELECT_COLS}
+     FROM entries
+     WHERE scope = 'monthly'
+       AND entry_type = 'event'
+       AND status = 'open'
+       AND deleted_at IS NULL
+       AND length(log_date) = 10
+       AND log_date >= $1
+       AND log_date <= $2
+     ORDER BY
+       log_date ASC,
+       CASE WHEN start_time IS NULL THEN 1 ELSE 0 END ASC,
+       start_time ASC,
+       sort_order ASC,
+       created_at ASC`,
+    [startDate, endDate]
+  );
+}
+
 export async function getUnfinishedTasksBefore(
   targetDate: string
 ): Promise<Entry[]> {

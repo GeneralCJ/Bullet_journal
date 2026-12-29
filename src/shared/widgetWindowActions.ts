@@ -12,6 +12,7 @@ import {
 } from "@tauri-apps/api/window";
 import { getSetting, setSetting } from "../db/repositories/settingsRepo";
 import {
+  computeCompactFocusPlacement,
   computeWidgetPlacement,
   normalizeDockPosition,
   parseSavedCustomPos,
@@ -36,32 +37,37 @@ function toWorkAreaRect(monitor: Monitor): WorkAreaRect {
   };
 }
 
+async function resolveTargetWorkArea(
+  win: Window | WebviewWindow,
+  dock: WidgetDockPosition,
+  customPos?: CustomWidgetPos | null
+): Promise<WorkAreaRect | null> {
+  const [monitors, curMon, priMon, widgetOuterPos] = await Promise.all([
+    availableMonitors().catch(() => []),
+    currentMonitor().catch(() => null),
+    primaryMonitor().catch(() => null),
+    dock === "custom" ? Promise.resolve(null) : win.outerPosition().catch(() => null),
+  ]);
+
+  const monitorRects = monitors.map(toWorkAreaRect);
+  const fallbackMonitor = curMon ?? priMon ?? monitors[0] ?? null;
+  if (!fallbackMonitor && monitorRects.length === 0) return null;
+
+  return selectTargetMonitorRect(
+    monitorRects,
+    fallbackMonitor ? toWorkAreaRect(fallbackMonitor) : null,
+    dock === "custom" ? customPos : widgetOuterPos
+  );
+}
+
 export async function applyWidgetDockPosition(
   win: Window | WebviewWindow,
   dock: WidgetDockPosition,
   customPos?: CustomWidgetPos | null
 ): Promise<void> {
   try {
-    const [monitors, curMon, priMon, widgetOuterPos] = await Promise.all([
-      availableMonitors().catch(() => []),
-      currentMonitor().catch(() => null),
-      primaryMonitor().catch(() => null),
-      dock === "custom"
-        ? Promise.resolve(null)
-        : win.outerPosition().catch(() => null),
-    ]);
-
-    const monitorRects = monitors.map(toWorkAreaRect);
-    const fallbackMonitor = curMon ?? priMon ?? monitors[0] ?? null;
-    if (!fallbackMonitor && monitorRects.length === 0) return;
-
-    const targetRect = selectTargetMonitorRect(
-      monitorRects,
-      fallbackMonitor ? toWorkAreaRect(fallbackMonitor) : null,
-      dock === "custom" ? customPos : widgetOuterPos
-    );
+    const targetRect = await resolveTargetWorkArea(win, dock, customPos);
     if (!targetRect) return;
-
     const placement = computeWidgetPlacement(dock, targetRect, customPos);
 
     // Move first in physical screen space so Windows resolves the target monitor's DPI before sizing.
@@ -69,6 +75,22 @@ export async function applyWidgetDockPosition(
     await win.setSize(new PhysicalSize(placement.width, placement.height));
   } catch (err) {
     console.error("Failed to position widget window:", err);
+  }
+}
+
+export async function applyWidgetCompactPlacement(
+  win: Window | WebviewWindow,
+  dock: WidgetDockPosition,
+  customPos?: CustomWidgetPos | null
+): Promise<void> {
+  try {
+    const targetRect = await resolveTargetWorkArea(win, dock, customPos);
+    if (!targetRect) return;
+    const placement = computeCompactFocusPlacement(dock, targetRect, customPos);
+    await win.setPosition(new PhysicalPosition(placement.x, placement.y));
+    await win.setSize(new PhysicalSize(placement.width, placement.height));
+  } catch (err) {
+    console.error("Failed to position compact widget window:", err);
   }
 }
 

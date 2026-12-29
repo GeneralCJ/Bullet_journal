@@ -1,5 +1,13 @@
 import type { DayScoreResult, DayScoreValue } from "../db/types";
 
+export const DAY_SCORE_COLORS: Record<DayScoreValue, string> = {
+  [-2]: "var(--ink-red-deep)",
+  [-1]: "var(--ink-red-soft)",
+  [0]: "var(--ink-neutral)",
+  [1]: "var(--ink-green-soft)",
+  [2]: "var(--ink-green-deep)",
+};
+
 export interface DayScoreInput {
   completedTasks: number;
   totalTasks: number;

@@ -21,6 +21,7 @@ import {
   formatCountdownMMSS,
   formatStudyDuration,
 } from "../../shared/pomodoroUtils";
+import { PomodoroHistorySection } from "./PomodoroHistorySection";
 import type { UsePomodoroResult } from "./usePomodoro";
 
 interface ClockViewProps {
@@ -905,6 +906,8 @@ export function ClockView({ pomodoro }: ClockViewProps) {
             </section>
           </aside>
         </div>
+
+        <PomodoroHistorySection />
       </div>
     </main>
   );

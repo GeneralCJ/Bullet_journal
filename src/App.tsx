@@ -260,6 +260,11 @@ export function App() {
             <HabitAnalyticsView
               initialTrackerId={analyticsTrackerId}
               anchorDate={selectedDate}
+              onAnchorDateChange={(dk) => {
+                setSelectedDate(dk);
+                setSelectedMonthKey(getMonthKeyFromDate(dk));
+                setSelectedYear(Number(dk.slice(0, 4)));
+              }}
               showMotif={showMotif}
             />
           </div>
@@ -269,6 +274,10 @@ export function App() {
           <div className={activeTab === "day-quality" ? "" : "hidden"}>
             <DayQualityView
               anchorMonthKey={selectedMonthKey}
+              onAnchorMonthChange={(mk) => {
+                setSelectedMonthKey(mk);
+                setSelectedYear(Number(mk.slice(0, 4)));
+              }}
               onSelectDate={openDateInDailyLog}
             />
           </div>

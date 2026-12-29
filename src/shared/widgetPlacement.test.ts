@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeCompactFocusPlacement,
   computeWidgetPlacement,
   normalizeDockPosition,
   parseSavedCustomPos,
   selectTargetMonitorRect,
+  shouldAutoCompactWidget,
   type WorkAreaRect,
 } from "./widgetPlacement";
 
@@ -22,6 +24,58 @@ const SECONDARY_MONITOR: WorkAreaRect = {
   height: 760,
   scaleFactor: 1,
 };
+
+describe("compact focus placement", () => {
+  it("scales size and margin by DPI for every dock", () => {
+    const a = WORK_AREA_1080P_125; // 1920x1032 @1.25 -> 325x93, margin 15
+    const w = 325;
+    const h = 93;
+    const m = 15;
+    expect(computeCompactFocusPlacement("left", a)).toEqual({ x: m, y: m, width: w, height: h });
+    expect(computeCompactFocusPlacement("top-left", a)).toEqual({ x: m, y: m, width: w, height: h });
+    expect(computeCompactFocusPlacement("right", a)).toEqual({ x: 1920 - w - m, y: m, width: w, height: h });
+    expect(computeCompactFocusPlacement("top-right", a)).toEqual({ x: 1920 - w - m, y: m, width: w, height: h });
+    expect(computeCompactFocusPlacement("bottom-left", a)).toEqual({ x: m, y: 1032 - h - m, width: w, height: h });
+    expect(computeCompactFocusPlacement("bottom-right", a)).toEqual({
+      x: 1920 - w - m,
+      y: 1032 - h - m,
+      width: w,
+      height: h,
+    });
+  });
+
+  it("clamps custom positions and falls back to left without one", () => {
+    const a = WORK_AREA_1080P_125;
+    expect(computeCompactFocusPlacement("custom", a, { x: 5000, y: 5000 })).toEqual({
+      x: 1920 - 325,
+      y: 1032 - 93,
+      width: 325,
+      height: 93,
+    });
+    expect(computeCompactFocusPlacement("custom", a, { x: -50, y: -50 })).toMatchObject({ x: 0, y: 0 });
+    expect(computeCompactFocusPlacement("custom", a, null)).toEqual(
+      computeCompactFocusPlacement("left", a)
+    );
+  });
+
+  it("handles negative-offset monitors", () => {
+    const p = computeCompactFocusPlacement("right", SECONDARY_MONITOR);
+    expect(p).toEqual({ x: -1280 + 1280 - 260 - 12, y: 112, width: 260, height: 74 });
+    const c = computeCompactFocusPlacement("custom", SECONDARY_MONITOR, { x: -9999, y: 0 });
+    expect(c.x).toBe(-1280);
+    expect(c.y).toBe(100);
+  });
+
+  it("auto-compacts only for focus sessions that are not manually expanded", () => {
+    expect(shouldAutoCompactWidget("focus", "idle", false)).toBe(false);
+    expect(shouldAutoCompactWidget("focus", "running", false)).toBe(true);
+    expect(shouldAutoCompactWidget("focus", "paused", false)).toBe(true);
+    expect(shouldAutoCompactWidget("focus", "running", true)).toBe(false);
+    expect(shouldAutoCompactWidget("break", "running", false)).toBe(false);
+    expect(shouldAutoCompactWidget("break", "paused", false)).toBe(false);
+    expect(shouldAutoCompactWidget("break", "idle", false)).toBe(false);
+  });
+});
 
 describe("widgetPlacement", () => {
   it("normalizes dock positions safely to left on invalid input", () => {

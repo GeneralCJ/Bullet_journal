@@ -1,11 +1,15 @@
 import { useMemo, useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
 import type { AnalyticsRange } from "../../shared/analyticsUtils";
 import {
   getAnalyticsDateBounds,
   normalizeRolloverMinutes,
 } from "../../shared/analyticsUtils";
-import { addDaysToDateKey, getTodayDateKey } from "../../shared/dateUtils";
+import {
+  addDaysToDateKey,
+  getTodayDateKey,
+  shiftDateKeyByYears,
+} from "../../shared/dateUtils";
 import { EndpaperEmblem } from "../../shared/EndpaperMotif";
 import { formatMinutes } from "../../shared/timeParser";
 import { parseTrackerConfig } from "../../shared/trackerUtils";
@@ -25,12 +29,14 @@ import { useHabitAnalytics } from "./useHabitAnalytics";
 interface HabitAnalyticsViewProps {
   initialTrackerId: string | null;
   anchorDate: string;
+  onAnchorDateChange?: (dateKey: string) => void;
   showMotif?: boolean;
 }
 
 export function HabitAnalyticsView({
   initialTrackerId,
   anchorDate,
+  onAnchorDateChange,
   showMotif = true,
 }: HabitAnalyticsViewProps) {
   const {
@@ -155,13 +161,56 @@ export function HabitAnalyticsView({
             <p className="text-xs" style={{ color: "var(--ink-secondary)" }}>
               Track build habits, quit addictions, and 1M / 6M / 1Y streaks.
             </p>
-            <p
-              className="mt-1 font-mono text-[11px]"
-              style={{ color: "var(--ink-muted)" }}
-            >
-              As of {anchorDate}
-              {anchorDate !== getTodayDateKey() ? " (Past date)" : ""}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <p
+                className="font-mono text-[11px]"
+                style={{ color: "var(--ink-muted)" }}
+              >
+                As of {anchorDate}
+                {anchorDate !== getTodayDateKey() ? " (Past date)" : ""}
+              </p>
+              {onAnchorDateChange && (
+                <div
+                  className="inline-flex items-center rounded border"
+                  style={{
+                    backgroundColor: "var(--paper-elevated)",
+                    borderColor: "var(--paper-rule)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label="Previous year"
+                    onClick={() =>
+                      onAnchorDateChange(shiftDateKeyByYears(anchorDate, -1))
+                    }
+                    className="flex h-5 w-5 items-center justify-center rounded-l hover:opacity-80"
+                    style={{ color: "var(--ink-secondary)" }}
+                  >
+                    <ChevronLeft className="h-3 w-3" />
+                  </button>
+                  <span
+                    className="border-x px-1.5 font-mono text-[10px] font-medium"
+                    style={{
+                      borderColor: "var(--paper-rule)",
+                      color: "var(--ink-primary)",
+                    }}
+                  >
+                    {anchorDate.slice(0, 4)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Next year"
+                    onClick={() =>
+                      onAnchorDateChange(shiftDateKeyByYears(anchorDate, 1))
+                    }
+                    className="flex h-5 w-5 items-center justify-center rounded-r hover:opacity-80"
+                    style={{ color: "var(--ink-secondary)" }}
+                  >
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

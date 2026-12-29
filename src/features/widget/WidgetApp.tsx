@@ -3,10 +3,13 @@ import {
   Check,
   Clock,
   CornerDownLeft,
+  LayoutGrid,
   Maximize2,
   Minus,
+  Pause,
   Pin,
   PinOff,
+  Play,
   Plus,
   X,
 } from "lucide-react";
@@ -23,8 +26,14 @@ import {
 import { handleEnterOnlyKeyDown } from "../../shared/enterSave";
 import { useColourPalette } from "../../shared/useColourPalette";
 import { usePaperTheme } from "../../shared/usePaperTheme";
-import type { WidgetDockPosition } from "../../shared/widgetPlacement";
+import { formatCountdownMMSS } from "../../shared/pomodoroUtils";
+import {
+  shouldAutoCompactWidget,
+  type WidgetDockPosition,
+} from "../../shared/widgetPlacement";
 import { usePomodoro } from "../clock/usePomodoro";
+import { DueSoonStrip } from "../reminders/DueSoonStrip";
+import { useDueSoon } from "../reminders/useDueSoon";
 import { PomodoroMiniBar } from "./PomodoroMiniBar";
 import { useWidget } from "./useWidget";
 
@@ -82,18 +91,26 @@ function CompactHabitRow({
 
   const numberDirty = numberDraft !== savedNumber;
   const timeDirty = timeDraft !== savedTime;
-  const numberDirtyRef = useRef(false);
-  const timeDirtyRef = useRef(false);
-  numberDirtyRef.current = numberDirty;
-  timeDirtyRef.current = timeDirty;
 
-  // Background syncs must not clobber what the user is typing.
+  // A draft counts as user-edited only if it diverged from the PREVIOUS saved
+  // value. prevSaved updates in the effect (not during render), so the first
+  // async DB load ("" -> "74") still syncs an untouched draft without a phantom ⏎.
+  const draftsRef = useRef({ numberDraft, timeDraft });
+  draftsRef.current = { numberDraft, timeDraft };
+  const prevSavedRef = useRef({ savedNumber, savedTime });
+
   useEffect(() => {
     const nextKey = `${tracker.id}:${todayDate}`;
     const contextChanged = contextKeyRef.current !== nextKey;
     contextKeyRef.current = nextKey;
-    if (contextChanged || !numberDirtyRef.current) setNumberDraft(savedNumber);
-    if (contextChanged || !timeDirtyRef.current) setTimeDraft(savedTime);
+    const prev = prevSavedRef.current;
+    if (contextChanged || draftsRef.current.numberDraft === prev.savedNumber) {
+      setNumberDraft(savedNumber);
+    }
+    if (contextChanged || draftsRef.current.timeDraft === prev.savedTime) {
+      setTimeDraft(savedTime);
+    }
+    prevSavedRef.current = { savedNumber, savedTime };
   }, [savedNumber, savedTime, tracker.id, todayDate]);
 
   async function commitNumber() {
@@ -280,7 +297,9 @@ function CompactHabitRow({
               value={numberDraft}
               onChange={(e) => setNumberDraft(e.target.value)}
               onKeyDown={(e) => {
-                handleEnterOnlyKeyDown(e, commitNumber);
+                handleEnterOnlyKeyDown(e, commitNumber, () =>
+                  setNumberDraft(savedNumber)
+                );
               }}
               placeholder="—"
               title={numberDirty ? "Unsaved · press Enter" : undefined}
@@ -321,7 +340,9 @@ function CompactHabitRow({
               value={timeDraft}
               onChange={(e) => setTimeDraft(e.target.value)}
               onKeyDown={(e) => {
-                handleEnterOnlyKeyDown(e, commitTimeValue);
+                handleEnterOnlyKeyDown(e, commitTimeValue, () =>
+                  setTimeDraft(savedTime)
+                );
               }}
               title={timeDirty ? "Unsaved · press Enter" : undefined}
               aria-label={`${tracker.name} time`}
@@ -451,6 +472,8 @@ function CompactHabitRow({
   );
 }
 
+type WidgetTab = "tasks" | "habits" | "focus";
+
 export function WidgetApp() {
   usePaperTheme();
   useColourPalette();
@@ -467,6 +490,8 @@ export function WidgetApp() {
     alwaysOnTop,
     dockPosition,
     loading,
+    dockReady,
+    applyCompactMode,
     quickAddEntry,
     toggleEntryStatus,
     logHabitValue,
@@ -481,7 +506,71 @@ export function WidgetApp() {
   } = useWidget();
 
   const [quickInput, setQuickInput] = useState("");
+  const [tab, setTab] = useState<WidgetTab>("tasks");
+  const [dockMenuOpen, setDockMenuOpen] = useState(false);
+  const [manuallyExpanded, setManuallyExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dockMenuRef = useRef<HTMLDivElement>(null);
+  const prevPomodoroRef = useRef<{ phase: string; status: string } | null>(null);
+  const lastAppliedCompactRef = useRef<boolean | null>(null);
+  const dueSoon = useDueSoon(todayDate, true);
+
+  const { phase: pomPhase, status: pomStatus } = pomodoro.runtime;
+
+  // Re-arm auto-shrink for each fresh focus round; reset when back to idle/break.
+  useEffect(() => {
+    const prev = prevPomodoroRef.current;
+    prevPomodoroRef.current = { phase: pomPhase, status: pomStatus };
+    if (pomPhase === "break" || pomStatus === "idle") {
+      setManuallyExpanded(false);
+      return;
+    }
+    const startedFreshFocus =
+      pomPhase === "focus" &&
+      pomStatus === "running" &&
+      prev !== null &&
+      (prev.status === "idle" || prev.phase === "break");
+    if (startedFreshFocus) setManuallyExpanded(false);
+  }, [pomPhase, pomStatus]);
+
+  const isCompactMode = shouldAutoCompactWidget(
+    pomPhase,
+    pomStatus,
+    manuallyExpanded
+  );
+
+  useEffect(() => {
+    if (!dockReady) return;
+    if (lastAppliedCompactRef.current === isCompactMode) return;
+    // First apply on a normal widget is a no-op: initDockPlacement already sized it.
+    const firstApplyNormal =
+      lastAppliedCompactRef.current === null && !isCompactMode;
+    lastAppliedCompactRef.current = isCompactMode;
+    if (firstApplyNormal) return;
+    void applyCompactMode(isCompactMode);
+  }, [dockReady, isCompactMode, applyCompactMode]);
+
+  useEffect(() => {
+    if (!dockMenuOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      if (!dockMenuRef.current?.contains(e.target as Node)) {
+        setDockMenuOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setDockMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [dockMenuOpen]);
+
+  const openTaskCount = entries.filter(
+    (e) => e.entry_type === "task" && e.status === "open"
+  ).length;
 
   async function handleQuickAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -497,6 +586,105 @@ export function WidgetApp() {
     dayScore.totalTasks > 0 && dayScore.percent !== null
       ? `${dayScore.percent}%`
       : "0 tasks";
+
+  if (isCompactMode) {
+    const running = pomStatus === "running";
+    const iconBtn =
+      "flex h-7 w-7 shrink-0 items-center justify-center rounded border hover:opacity-85";
+    return (
+      <div
+        className="flex h-screen w-screen items-center justify-between gap-2 overflow-hidden border px-2.5"
+        style={{
+          backgroundColor: "var(--paper-elevated)",
+          borderColor: "var(--paper-rule-strong)",
+          color: "var(--ink-primary)",
+        }}
+      >
+        <div
+          data-tauri-drag-region
+          className="flex min-w-0 flex-1 cursor-grab items-center gap-2 select-none active:cursor-grabbing"
+        >
+          <span
+            data-tauri-drag-region
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{
+              backgroundColor: running ? "var(--ink-accent)" : "var(--ink-neutral)",
+            }}
+          />
+          <span
+            data-tauri-drag-region
+            className="font-mono text-lg font-bold tracking-tight tabular-nums"
+          >
+            {formatCountdownMMSS(pomodoro.remainingSeconds)}
+          </span>
+          <span
+            data-tauri-drag-region
+            className="min-w-0 truncate text-[11px]"
+            style={{ color: "var(--ink-secondary)" }}
+          >
+            {pomodoro.runtime.label || "Focus"}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              void (running ? pomodoro.pause() : pomodoro.resume());
+            }}
+            aria-label={running ? "Pause focus timer" : "Resume focus timer"}
+            title={running ? "Pause" : "Resume"}
+            className={iconBtn}
+            style={{
+              backgroundColor: "var(--btn-primary-bg)",
+              borderColor: "var(--btn-primary-border)",
+              color: "var(--btn-primary-fg)",
+            }}
+          >
+            {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+          </button>
+          {pomodoro.canFinishEarly && (
+            <button
+              type="button"
+              onClick={() => {
+                void pomodoro.finishEarly();
+              }}
+              aria-label="Finish early and log"
+              title="Finish early & log"
+              className={iconBtn}
+              style={{
+                backgroundColor: "var(--paper-bg)",
+                borderColor: "var(--ink-green-deep)",
+                color: "var(--ink-green-deep)",
+              }}
+            >
+              <Check className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setManuallyExpanded(true)}
+            aria-label="Expand widget"
+            title="Expand widget (timer keeps running)"
+            className={iconBtn}
+            style={{
+              backgroundColor: "var(--btn-secondary-bg)",
+              borderColor: "var(--btn-secondary-border)",
+              color: "var(--btn-secondary-fg)",
+            }}
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const TABS: Array<{ id: WidgetTab; label: string }> = [
+    { id: "tasks", label: "Tasks" },
+    { id: "habits", label: "Habits" },
+    { id: "focus", label: "Focus" },
+  ];
 
   return (
     <div
@@ -546,6 +734,81 @@ export function WidgetApp() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          <div ref={dockMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setDockMenuOpen((o) => !o)}
+              title="Dock position"
+              aria-label="Dock position"
+              aria-haspopup="true"
+              aria-expanded={dockMenuOpen}
+              className="flex h-6 w-6 items-center justify-center rounded border hover:opacity-80"
+              style={{
+                backgroundColor: dockMenuOpen
+                  ? "var(--paper-elevated)"
+                  : "var(--btn-secondary-bg)",
+                borderColor: dockMenuOpen
+                  ? "var(--ink-accent)"
+                  : "var(--btn-secondary-border)",
+                color: "var(--btn-secondary-fg)",
+              }}
+            >
+              <LayoutGrid className="h-3 w-3" />
+            </button>
+            {dockMenuOpen && (
+              <div
+                role="menu"
+                className="absolute top-full right-0 z-20 mt-1 w-40 rounded border p-1.5 shadow-lg"
+                style={{
+                  backgroundColor: "var(--paper-elevated)",
+                  borderColor: "var(--paper-rule-strong)",
+                }}
+              >
+                <div className="grid grid-cols-3 gap-1">
+                  {WIDGET_SNAP_OPTIONS.map((opt) => {
+                    const active = dockPosition === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="menuitem"
+                        aria-pressed={active}
+                        title={opt.title}
+                        onClick={() => {
+                          setDockMenuOpen(false);
+                          void snapToDock(opt.id);
+                        }}
+                        className="rounded border px-1 py-1 font-mono text-[11px] font-medium hover:opacity-90"
+                        style={{
+                          backgroundColor: active
+                            ? "var(--btn-primary-bg)"
+                            : "var(--paper-surface)",
+                          borderColor: active
+                            ? "var(--btn-primary-border)"
+                            : "var(--paper-rule)",
+                          color: active
+                            ? "var(--btn-primary-fg)"
+                            : "var(--ink-primary)",
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {dockPosition === "custom" && (
+                  <p
+                    className="mt-1 text-center font-mono text-[9px] uppercase"
+                    style={{ color: "var(--ink-muted)" }}
+                    title="Custom dragged position remembered"
+                  >
+                    Free
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -607,57 +870,79 @@ export function WidgetApp() {
         </div>
       </header>
 
-      {/* 1-Click Dock / Position Snap Strip */}
+      {/* 3-tab navigation */}
       <div
-        className="flex shrink-0 items-center justify-between gap-1 border-b px-3 py-1.5"
+        role="tablist"
+        aria-label="Widget pages"
+        className="flex shrink-0 items-stretch border-b px-2"
         style={{
           backgroundColor: "var(--paper-bg)",
           borderColor: "var(--paper-rule)",
         }}
       >
-        <div className="flex flex-wrap items-center gap-1">
-          {WIDGET_SNAP_OPTIONS.map((opt) => {
-            const active = dockPosition === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                title={opt.title}
-                onClick={() => {
-                  void snapToDock(opt.id);
-                }}
-                className="rounded border px-2 py-0.5 font-mono text-[11px] font-medium transition-opacity hover:opacity-90"
-                style={{
-                  backgroundColor: active
-                    ? "var(--btn-primary-bg)"
-                    : "var(--paper-elevated)",
-                  borderColor: active
-                    ? "var(--btn-primary-border)"
-                    : "var(--paper-rule)",
-                  color: active
-                    ? "var(--btn-primary-fg)"
-                    : "var(--ink-primary)",
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-        {dockPosition === "custom" && (
-          <span
-            className="font-mono text-[9px] uppercase"
-            style={{ color: "var(--ink-muted)" }}
-            title="Custom dragged position remembered"
-          >
-            Free
-          </span>
-        )}
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          const focusActive = t.id === "focus" && pomStatus !== "idle";
+          const badgeColor =
+            pomPhase === "break" ? "var(--ink-green-deep)" : "var(--ink-accent)";
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`widget-tab-${t.id}`}
+              aria-selected={active}
+              aria-controls={`widget-panel-${t.id}`}
+              onClick={() => setTab(t.id)}
+              className="flex flex-1 items-center justify-center gap-1.5 border-b-2 px-2 py-1.5 text-xs font-medium transition-colors"
+              style={{
+                backgroundColor: active ? "var(--paper-elevated)" : "transparent",
+                borderBottomColor: active ? "var(--ink-accent)" : "transparent",
+                color: active ? "var(--ink-primary)" : "var(--ink-secondary)",
+              }}
+            >
+              {t.label}
+              {t.id === "tasks" && openTaskCount > 0 && (
+                <span
+                  className="font-mono text-[10px] tabular-nums"
+                  style={{ color: "var(--ink-muted)" }}
+                >
+                  {openTaskCount}
+                </span>
+              )}
+              {focusActive && (
+                <span
+                  className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums"
+                  style={{ color: badgeColor }}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{
+                      backgroundColor:
+                        pomStatus === "paused" ? "var(--ink-neutral)" : badgeColor,
+                    }}
+                  />
+                  {formatCountdownMMSS(pomodoro.remainingSeconds)}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      <PomodoroMiniBar pomodoro={pomodoro} />
+      {tab === "focus" && (
+        <div
+          role="tabpanel"
+          id="widget-panel-focus"
+          aria-labelledby="widget-tab-focus"
+          className="flex-1 overflow-y-auto"
+        >
+          <PomodoroMiniBar pomodoro={pomodoro} />
+        </div>
+      )}
 
+      {tab === "tasks" && (
+      <>
       {/* Quick-Add Input */}
       <form
         onSubmit={handleQuickAdd}
@@ -694,8 +979,23 @@ export function WidgetApp() {
         </div>
       </form>
 
-      {/* Scrollable Tasks & Pinned Habits */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-3 py-2.5">
+      {/* Scrollable Tasks, Due Soon & WNDT */}
+      <div
+        role="tabpanel"
+        id="widget-panel-tasks"
+        aria-labelledby="widget-tab-tasks"
+        className="flex-1 space-y-4 overflow-y-auto px-3 py-2.5"
+      >
+        <DueSoonStrip
+          deadlines={dueSoon.deadlines}
+          reminders={dueSoon.reminders}
+          todayKey={todayDate}
+          variant="widget"
+          onCompleteDeadline={dueSoon.completeDeadline}
+          onToggleReminder={dueSoon.toggleReminder}
+          onSkipReminder={dueSoon.skipReminder}
+        />
+
         <section>
           <h2
             className="mb-1.5 text-xs font-semibold tracking-wider uppercase"
@@ -836,7 +1136,17 @@ export function WidgetApp() {
             }}
           />
         </section>
+      </div>
+      </>
+      )}
 
+      {tab === "habits" && (
+      <div
+        role="tabpanel"
+        id="widget-panel-habits"
+        aria-labelledby="widget-tab-habits"
+        className="flex-1 space-y-4 overflow-y-auto px-3 py-2.5"
+      >
         <section>
           <h2
             className="mb-1.5 text-xs font-semibold tracking-wider uppercase"
@@ -868,6 +1178,7 @@ export function WidgetApp() {
           )}
         </section>
       </div>
+      )}
     </div>
   );
 }

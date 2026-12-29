@@ -117,34 +117,34 @@ function TrackerCard({
   const durationDirty = durationDraft !== savedDuration;
   const noteDirty = noteDraft !== savedNote;
 
-  const numberDirtyRef = useRef(false);
-  const timeDirtyRef = useRef(false);
-  const durationDirtyRef = useRef(false);
-  const noteDirtyRef = useRef(false);
-  numberDirtyRef.current = numberDirty;
-  timeDirtyRef.current = timeDirty;
-  durationDirtyRef.current = durationDirty;
-  noteDirtyRef.current = noteDirty;
+  // A draft is "user-edited" only if it diverged from the PREVIOUS saved value.
+  // prevSaved refs update inside the effect (never during render), so the first
+  // async DB load (saved "" -> "74") still syncs an untouched draft.
+  const draftsRef = useRef({ numberDraft, timeDraft, durationDraft, noteDraft });
+  draftsRef.current = { numberDraft, timeDraft, durationDraft, noteDraft };
+  const prevSavedRef = useRef({ savedNumber, savedTime, savedDuration, savedNote });
 
   useEffect(() => {
-    // Compute once, before updating the ref, so every draft sees the same answer.
     const nextKey = `${tracker.id}:${selectedDate}`;
     const contextChanged = contextKeyRef.current !== nextKey;
     contextKeyRef.current = nextKey;
+    const prev = prevSavedRef.current;
+    const drafts = draftsRef.current;
 
-    if (contextChanged || !numberDirtyRef.current) {
+    if (contextChanged || drafts.numberDraft === prev.savedNumber) {
       setNumberDraft(savedNumber);
     }
-    if (contextChanged || !timeDirtyRef.current) {
+    if (contextChanged || drafts.timeDraft === prev.savedTime) {
       setTimeDraft(savedTime);
     }
-    if (contextChanged || !durationDirtyRef.current) {
+    if (contextChanged || drafts.durationDraft === prev.savedDuration) {
       setDurationDraft(savedDuration);
     }
-    if (contextChanged || !noteDirtyRef.current) {
+    if (contextChanged || drafts.noteDraft === prev.savedNote) {
       setNoteDraft(savedNote);
       if (contextChanged) setNoteOpen(Boolean(savedNote.trim()));
     }
+    prevSavedRef.current = { savedNumber, savedTime, savedDuration, savedNote };
   }, [savedNumber, savedTime, savedDuration, savedNote, selectedDate, tracker.id]);
 
   const currentVal = log?.value ?? null;

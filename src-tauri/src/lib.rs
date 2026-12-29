@@ -127,6 +127,12 @@ pub fn run() {
             sql: include_str!("../migrations/003_tracker_indexes.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 4,
+            description: "create_recurring_reminders",
+            sql: include_str!("../migrations/004_recurring_reminders.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     let pomodoro_manager = pomodoro::PomodoroManager::new();

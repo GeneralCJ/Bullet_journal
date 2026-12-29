@@ -29,6 +29,16 @@ export function addDaysToDateKey(dateKey: string, deltaDays: number): string {
   return toLocalDateKey(date);
 }
 
+/** Shifts a YYYY-MM-DD key by whole years, clamping Feb 29 to Feb 28 on non-leap years. */
+export function shiftDateKeyByYears(dateKey: string, deltaYears: number): string {
+  const [yStr, mStr, dStr] = dateKey.split("-");
+  const year = Number(yStr) + deltaYears;
+  const month = Number(mStr);
+  const maxDay = new Date(year, month, 0, 12, 0, 0, 0).getDate();
+  const day = Math.min(Number(dStr), maxDay);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export function isTodayDateKey(dateKey: string): boolean {
   return dateKey === getTodayDateKey();
 }

@@ -101,7 +101,14 @@ fn phase_duration_seconds(runtime: &PomodoroRuntimeState) -> u32 {
 }
 
 fn compute_remaining_sec(runtime: &PomodoroRuntimeState, now_ms: i64) -> u32 {
-    let cap = phase_duration_seconds(runtime);
+    let live_cap = phase_duration_seconds(runtime);
+    // Active sessions are capped by what was planned when they started, so
+    // editing durations mid-session never warps the countdown.
+    let cap = match runtime.status {
+        PomodoroStatus::Idle => live_cap,
+        _ if runtime.planned_seconds > 0 => runtime.planned_seconds,
+        _ => live_cap,
+    };
     match runtime.status {
         PomodoroStatus::Running => match runtime.target_end_epoch_ms {
             Some(target) if target > now_ms => {
@@ -208,12 +215,19 @@ impl PomodoroManager {
         guard.runtime.clone()
     }
 
-    pub fn start_with_clock(
+    #[cfg(test)]
+    pub fn start_with_clock(&self, now_ms: i64, now_iso: String) -> PomodoroRuntimeState {
+        self.start_with_clock_outcome(now_ms, now_iso).0
+    }
+
+    /// Returns `(state, started_fresh)`; `started_fresh` is true only for Idle -> Running.
+    pub fn start_with_clock_outcome(
         &self,
         now_ms: i64,
         now_iso: String,
-    ) -> PomodoroRuntimeState {
+    ) -> (PomodoroRuntimeState, bool) {
         let mut guard = self.inner.lock().expect("pomodoro mutex poisoned");
+        let mut started_fresh = false;
         if guard.runtime.status == PomodoroStatus::Paused {
             let rem = guard
                 .runtime
@@ -223,10 +237,11 @@ impl PomodoroManager {
             guard.runtime.status = PomodoroStatus::Running;
             guard.runtime.target_end_epoch_ms = Some(now_ms + (rem as i64) * 1000);
             guard.runtime.paused_remaining_sec = None;
-            return guard.runtime.clone();
+            return (guard.runtime.clone(), false);
         }
 
         if guard.runtime.status == PomodoroStatus::Idle {
+            started_fresh = true;
             let planned = phase_duration_seconds(&guard.runtime);
             guard.runtime.status = PomodoroStatus::Running;
             guard.runtime.planned_seconds = planned;
@@ -235,7 +250,7 @@ impl PomodoroManager {
             guard.runtime.paused_remaining_sec = None;
             guard.runtime.started_at_iso = Some(now_iso);
         }
-        guard.runtime.clone()
+        (guard.runtime.clone(), started_fresh)
     }
 
     pub fn pause_with_clock(&self, now_ms: i64) -> PomodoroRuntimeState {
@@ -500,8 +515,8 @@ pub fn pomodoro_start(
     app: tauri::AppHandle,
     manager: tauri::State<'_, PomodoroManager>,
 ) -> PomodoroStartOutcome {
-    let next = manager.start_with_clock(now_epoch_ms(), utc_iso_now());
-    let played_native = if next.sound_enabled {
+    let (next, started_fresh) = manager.start_with_clock_outcome(now_epoch_ms(), utc_iso_now());
+    let played_native = if started_fresh && next.sound_enabled {
         let cue = match next.phase {
             PomodoroMode::Focus => SoundCue::FocusStart,
             PomodoroMode::Break => SoundCue::BreakStart,
@@ -643,6 +658,53 @@ mod tests {
             "2026-12-10".to_string(),
         );
         assert!(too_short.is_none());
+    }
+
+    #[test]
+    fn changing_focus_minutes_mid_session_does_not_warp_remaining_or_actual() {
+        let mgr = PomodoroManager::new();
+        mgr.set_config(PomodoroConfigUpdate {
+            focus_minutes: Some(45),
+            ..Default::default()
+        });
+        mgr.start_with_clock(1_000_000, "2026-12-10T05:00:00Z".to_string());
+        mgr.set_config(PomodoroConfigUpdate {
+            focus_minutes: Some(25),
+            ..Default::default()
+        });
+
+        // Running: 10 min elapsed of a 45m plan -> 35m left (not capped at 25m).
+        let running = mgr.get_state();
+        assert_eq!(running.planned_seconds, 2700);
+        assert_eq!(super::compute_remaining_sec(&running, 1_000_000 + 600_000), 2100);
+
+        // Paused keeps the planned-cap too.
+        let paused = mgr.pause_with_clock(1_000_000 + 600_000);
+        assert_eq!(paused.paused_remaining_sec, Some(2100));
+        assert_eq!(super::compute_remaining_sec(&paused, 9_999_999), 2100);
+        mgr.resume_with_clock(1_000_000 + 600_000);
+
+        let (_idle, ev) = mgr.finish_early_with_clock(
+            1_000_000 + 600_000,
+            "2026-12-10T05:10:00Z".to_string(),
+            "2026-12-10".to_string(),
+        );
+        let ev = ev.expect("10m session logs");
+        assert_eq!(ev.actual_seconds, 600);
+        assert_eq!(ev.planned_seconds, 2700);
+    }
+
+    #[test]
+    fn start_reports_fresh_only_when_idle_to_running() {
+        let mgr = PomodoroManager::new();
+        let (_s, fresh) = mgr.start_with_clock_outcome(1_000, "t".to_string());
+        assert!(fresh);
+        let (_s, fresh_again) = mgr.start_with_clock_outcome(2_000, "t".to_string());
+        assert!(!fresh_again);
+        mgr.pause_with_clock(3_000);
+        let (resumed, fresh_resume) = mgr.start_with_clock_outcome(4_000, "t".to_string());
+        assert!(!fresh_resume);
+        assert_eq!(resumed.status, PomodoroStatus::Running);
     }
 
     #[test]

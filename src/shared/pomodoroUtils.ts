@@ -56,10 +56,12 @@ export function computeRemainingSeconds(
   if (state.status === "running" && state.targetEndEpochMs !== null) {
     const remainingMs = state.targetEndEpochMs - nowMs;
     if (remainingMs <= 0) return 0;
-    return Math.ceil(remainingMs / 1000);
+    const secs = Math.ceil(remainingMs / 1000);
+    return state.plannedSeconds > 0 ? Math.min(secs, state.plannedSeconds) : secs;
   }
   if (state.status === "paused" && state.pausedRemainingSec !== null) {
-    return Math.max(0, Math.round(state.pausedRemainingSec));
+    const secs = Math.max(0, Math.round(state.pausedRemainingSec));
+    return state.plannedSeconds > 0 ? Math.min(secs, state.plannedSeconds) : secs;
   }
   const mins =
     state.phase === "focus" ? state.focusMinutes : state.breakMinutes;

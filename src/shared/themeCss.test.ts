@@ -9,6 +9,12 @@ import trackerModalSrc from "../features/habits/TrackerModal.tsx?raw";
 import trackerSheetModalSrc from "../features/habits/TrackerSheetModal.tsx?raw";
 import weeklySpreadViewSrc from "../features/daily-log/WeeklySpreadView.tsx?raw";
 import monthMiniCardSrc from "../features/future-log/MonthMiniCard.tsx?raw";
+import monthlyLogViewSrc from "../features/monthly-log/MonthlyLogView.tsx?raw";
+import calendarStripRowSrc from "../features/monthly-log/CalendarStripRow.tsx?raw";
+import deadlinesCardSrc from "../features/monthly-log/DeadlinesCard.tsx?raw";
+import recurringRemindersCardSrc from "../features/monthly-log/RecurringRemindersCard.tsx?raw";
+import problemsSolutionsCardSrc from "../features/monthly-log/ProblemsSolutionsCard.tsx?raw";
+import dueSoonStripSrc from "../features/reminders/DueSoonStrip.tsx?raw";
 import { WADA_PALETTES } from "./wadaPalettes";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -42,8 +48,25 @@ describe("Wada theme CSS & contrast invariants", () => {
       trackerSheetModalSrc,
       weeklySpreadViewSrc,
       monthMiniCardSrc,
+      monthlyLogViewSrc,
+      calendarStripRowSrc,
+      deadlinesCardSrc,
+      recurringRemindersCardSrc,
+      problemsSolutionsCardSrc,
+      dueSoonStripSrc,
     ]) {
       expect(source).not.toContain('"#FAF7F2"');
+    }
+
+    for (const source of [
+      monthlyLogViewSrc,
+      calendarStripRowSrc,
+      deadlinesCardSrc,
+      recurringRemindersCardSrc,
+      problemsSolutionsCardSrc,
+      dueSoonStripSrc,
+    ]) {
+      expect(source).not.toMatch(/#[0-9a-fA-F]{6}/);
     }
   });
 });

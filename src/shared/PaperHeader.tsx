@@ -23,7 +23,7 @@ import {
   getWeekStartMonday,
 } from "./calendarUtils";
 import { ColourPalettePopover } from "./ColourPalettePopover";
-import { addDaysToDateKey, getTodayDateKey, isTodayDateKey } from "./dateUtils";
+import { addDaysToDateKey, getTodayDateKey, isTodayDateKey, shiftDateKeyByYears } from "./dateUtils";
 import { getWadaPalette, type WadaPaletteId } from "./wadaPalettes";
 
 export type NotebookTab =
@@ -260,43 +260,142 @@ export function PaperHeader({
           )}
 
           {(activeTab === "monthly" || activeTab === "day-quality") && (
-            <div
-              className="flex items-center rounded-md border"
-              style={{
-                backgroundColor: "var(--paper-elevated)",
-                borderColor: "var(--paper-rule)",
-              }}
-            >
-              <button
-                type="button"
-                aria-label="Previous month"
-                onClick={() =>
-                  onSelectMonthKey(addMonthsToMonthKey(selectedMonthKey, -1))
-                }
-                className="flex h-8 w-8 items-center justify-center rounded-l-md hover:opacity-80"
-                style={{ color: "var(--ink-secondary)" }}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span
-                className="border-x px-3 py-1 font-serif text-sm font-medium"
+            <div className="flex items-center gap-1.5">
+              <div
+                className="flex items-center rounded-md border"
                 style={{
+                  backgroundColor: "var(--paper-elevated)",
                   borderColor: "var(--paper-rule)",
-                  color: "var(--ink-primary)",
                 }}
               >
-                {formatMonthTitle(selectedMonthKey)}
-              </span>
+                <button
+                  type="button"
+                  aria-label="Previous year"
+                  onClick={() =>
+                    onSelectMonthKey(addMonthsToMonthKey(selectedMonthKey, -12))
+                  }
+                  className="flex h-8 w-7 items-center justify-center rounded-l-md hover:opacity-80"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span
+                  className="border-x px-2 py-1 font-mono text-xs font-medium"
+                  style={{
+                    borderColor: "var(--paper-rule)",
+                    color: "var(--ink-primary)",
+                  }}
+                >
+                  {selectedMonthKey.slice(0, 4)}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next year"
+                  onClick={() =>
+                    onSelectMonthKey(addMonthsToMonthKey(selectedMonthKey, 12))
+                  }
+                  className="flex h-8 w-7 items-center justify-center rounded-r-md hover:opacity-80"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div
+                className="flex items-center rounded-md border"
+                style={{
+                  backgroundColor: "var(--paper-elevated)",
+                  borderColor: "var(--paper-rule)",
+                }}
+              >
+                <button
+                  type="button"
+                  aria-label="Previous month"
+                  onClick={() =>
+                    onSelectMonthKey(addMonthsToMonthKey(selectedMonthKey, -1))
+                  }
+                  className="flex h-8 w-8 items-center justify-center rounded-l-md hover:opacity-80"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span
+                  className="border-x px-3 py-1 font-serif text-sm font-medium"
+                  style={{
+                    borderColor: "var(--paper-rule)",
+                    color: "var(--ink-primary)",
+                  }}
+                >
+                  {formatMonthTitle(selectedMonthKey)}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next month"
+                  onClick={() =>
+                    onSelectMonthKey(addMonthsToMonthKey(selectedMonthKey, 1))
+                  }
+                  className="flex h-8 w-8 items-center justify-center rounded-r-md hover:opacity-80"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "analytics" && (
+            <div className="flex items-center gap-1.5">
+              <div
+                className="flex items-center rounded-md border"
+                style={{
+                  backgroundColor: "var(--paper-elevated)",
+                  borderColor: "var(--paper-rule)",
+                }}
+              >
+                <button
+                  type="button"
+                  aria-label="Previous year"
+                  onClick={() =>
+                    onSelectDate(shiftDateKeyByYears(selectedDate, -1))
+                  }
+                  className="flex h-8 w-7 items-center justify-center rounded-l-md hover:opacity-80"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span
+                  className="border-x px-2.5 py-1 font-mono text-xs font-medium"
+                  style={{
+                    borderColor: "var(--paper-rule)",
+                    color: "var(--ink-primary)",
+                  }}
+                >
+                  {selectedDate.slice(0, 4)}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next year"
+                  onClick={() =>
+                    onSelectDate(shiftDateKeyByYears(selectedDate, 1))
+                  }
+                  className="flex h-8 w-7 items-center justify-center rounded-r-md hover:opacity-80"
+                  style={{ color: "var(--ink-secondary)" }}
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
               <button
                 type="button"
-                aria-label="Next month"
-                onClick={() =>
-                  onSelectMonthKey(addMonthsToMonthKey(selectedMonthKey, 1))
-                }
-                className="flex h-8 w-8 items-center justify-center rounded-r-md hover:opacity-80"
-                style={{ color: "var(--ink-secondary)" }}
+                onClick={() => onSelectDate(getTodayDateKey())}
+                disabled={isToday}
+                className="h-8 rounded-md border px-2.5 text-xs font-medium transition-opacity disabled:opacity-50"
+                style={{
+                  backgroundColor: "var(--paper-elevated)",
+                  borderColor: "var(--paper-rule)",
+                  color: isToday ? "var(--ink-muted)" : "var(--ink-accent)",
+                }}
               >
-                <ChevronRight className="h-4 w-4" />
+                Today
               </button>
             </div>
           )}
